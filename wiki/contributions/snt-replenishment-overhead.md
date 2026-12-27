@@ -1,6 +1,6 @@
 ---
 date: 2026-05-17
-updated: 2026-10-11
+updated: 2026-12-27
 type: issue
 status: 調査中
 ---
@@ -13,6 +13,11 @@ status: 調査中
 > また `1da2eea37c`（2026-08-13）で `SNT_KEEP_SECONDS` は削除された。したがって下記の**案 A' は上流で別の方式によって実現済み**であり、
 > 案 A（ヒステリシス）も「過剰になった SNT をどう減らすか」の部分は上流の retire 規則と重なる。
 > 残る問いは「`IO#read` → dedicated 化 → 補充（`pthread_create`）」のサイクル自体が `17aeb89200` でどれだけ残っているかで、これは実測が必要。
+
+> **2026-12-27 追記（4.1.0 で補充の条件が変わった）**: `8bc77c0e18`（2026-12-22）で、タイマースレッドは 10 ms の tick のたびに無条件で補充を確認するのをやめた。
+> GRQ に取り残されたエントリがあり、かつ「その tick で取り出されたエントリが 100 個未満」か「プールを離れている SNT がある」ときだけ補充する（[`timer_thread_set_timeout`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_sched.c#L2471-L2521)）。
+> `9b30fd207f`（2026-10-31）では、retire 中の nt が dedicated になるたびに `snt_cnt` を二重に減らし、余分な nt を作っていたバグも直った。
+> **案 A（ヒステリシス）の狙いの一部は、これで上流に入ったことになる**。残る問いの実測は、4.1.0 で行う。
 
 ## 問題・提案
 
@@ -32,7 +37,7 @@ IO#read 完了
     → 次の IO#read でまたサイクル開始
 ```
 
-補充条件（[`thread_sched_mn.c:948-950`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/thread_sched_mn.c#L948-L950)）:
+補充条件（[`thread_sched_mn.c:946-948`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_sched_mn.c#L946-L948)）:
 
 ```c
 if (((int)snt_cnt < MINIMUM_SNT) ||          // MINIMUM_SNT = 0
@@ -108,15 +113,15 @@ dedicated SNT 自体が発生しなくなり `thread_create_core` と futex の�
 
 | ファイル | 行 | 内容 |
 |----------|---|------|
-| [`thread_sched_mn.c`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/thread_sched_mn.c#L932-L989) | 932-989 | `native_thread_check_and_create_shared` |
-| [`thread_sched.c`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/thread_sched.c#L1858-L1881) | 1858-1881 | `native_thread_dedicated_inc` |
-| [`thread_sched.c`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/thread_sched.c#L1345-L1348) | 1345-1348 | `MINIMUM_SNT = 0` 定義 |
-| [`thread_pthread.c`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/thread_pthread.c#L791-L821) | 791-821 | `native_thread_create0` (`pthread_create`) |
+| [`thread_sched_mn.c`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_sched_mn.c#L930-L987) | 930-987 | `native_thread_check_and_create_shared` |
+| [`thread_sched.c`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_sched.c#L1867-L1885) | 1867-1885 | `native_thread_dedicated_inc` |
+| [`thread_sched.c`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_sched.c#L1346-L1349) | 1346-1349 | `MINIMUM_SNT = 0` 定義 |
+| [`thread_pthread.c`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_pthread.c#L832-L868) | 832-868 | `native_thread_create0` (`pthread_create`) |
 
 ## 次のステップ
 
 1. ~~`RUBY_MAX_CPU` を変えてベンチマークし、`thread_create_core` の比率の変化を測定~~ → 対応済み
-2. ~~`SNT_KEEP_SECONDS` を有効化（例: 5）してベンチマーク~~ → `SNT_KEEP_SECONDS` は上流で削除された。代わりに `17aeb89200` をビルドして `-c25 -m50` の FlameGraph を取り直し、`thread_create_core` 比率が上流の retire 規則でどう変わったかを確認する（**次の実験候補**）
+2. ~~`SNT_KEEP_SECONDS` を有効化（例: 5）してベンチマーク~~ → `SNT_KEEP_SECONDS` は上流で削除された。代わりに 4.1.0 で `-c25 -m50` の FlameGraph を取り直し、`thread_create_core` 比率が上流の retire 規則と補充の条件（`8bc77c0e18`）でどう変わったかを確認する（**次の実験候補**）
 3. `MINIMUM_SNT` を 1 以上にした場合の効果を測定
 4. データが揃ったら ruby-dev に Issue を提出する
 

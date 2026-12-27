@@ -105,7 +105,7 @@ end
 **lingering close**（main `15154b8`、v0.0.16 で `linger` に切り出し）: Connection Ractor が先に終わると `@port` が閉じ、`port.send` が `Ractor::ClosedError` を投げる。
 v0.0.16 では `loop` の中でこれを捕まえて `linger` に進む（`15154b8` では、`Ractor::ClosedError` が `StopIteration` のサブクラスなので `loop` が黙って抜けることを利用していた）。
 `linger` は相手が閉じるまで（最大 5 秒）受信データを読み捨ててから close する。未読データを残して close すると RST が飛ぶので、それを避けるためである。
-4.1.0-preview1 同梱の timeout 0.6.1 は、状態を Ractor ごとに持つ（[`Timeout::State.instance`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/lib/timeout.rb#L66-L74)（`lib/timeout.rb:66`）が `Ractor.store_if_absent` を使う）。
+4.1.0-preview1 同梱の timeout 0.6.1 は、状態を Ractor ごとに持つ（[`Timeout::State.instance`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/lib/timeout.rb#L66-L74)（`lib/timeout.rb:66`）が `Ractor.store_if_absent` を使う）。
 そのため lingering に入った recv_loop Ractor では、`Timeout.timeout` がその Ractor 用のタイムアウトスレッドを 1 つ作る。
 h2load のように `-c` 本の接続を最後まで使い回す負荷では、lingering に入るのは終了時の各接続 1 回だけで、スループットへの影響は小さいはず（未計測）。
 
@@ -133,7 +133,7 @@ v0.0.15〜`7359e96` は `break if @recv_done && @streams_ctx.empty?` だった�
 
 受信フレームとレスポンスが 1 本のポートに FIFO で並ぶので、到着順に処理される。
 C 実装の側では `ractor_selector__wait`（毎 wakeup で全ポートを走査）を通らなくなり、
-通常の `Port#receive`（[`ractor_receive`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/ractor_sync.c#L1547)（`ractor_sync.c:1547`）→ `ractor_wait_receive`）で待つ形になる（[ractor-select-implementation](ractor-select-implementation.md) の議論は v0.0.12 向け）。
+通常の `Port#receive`（[`ractor_receive`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/ractor_sync.c#L1546)（`ractor_sync.c:1546`）→ `ractor_wait_receive`）で待つ形になる（[ractor-select-implementation](ractor-select-implementation.md) の議論は v0.0.12 向け）。
 
 ### Stream（`stream.rb`）
 

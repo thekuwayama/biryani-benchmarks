@@ -1,10 +1,10 @@
 ---
 date: 2026-05-17
-updated: 2026-10-11
+updated: 2026-12-27
 tags: [internals]
 ---
 
-# Ractor 全体像（ruby/ruby master 17aeb89200）
+# Ractor 全体像（ruby/ruby v4.1.0）
 
 ruby/ruby の Ractor が何者で、どう動くかを一枚に整理する。
 biryani の実装を読む前提知識として、また発見を ruby/ruby の文脈に位置づけるための参照ページ。
@@ -33,7 +33,7 @@ Ruby 3.3 から導入された **M:N スケジューラ**（goroutine スケジ�
 - **main Ractor**: デフォルトは 1:1。`RUBY_MN_THREADS=1` で M:N を有効化（`=2` で main スレッド自身も M:N に乗る。`ce6f200972` で追加）
 - N（OS スレッド数）は `RUBY_MAX_CPU` で指定。デフォルトは論理 CPU 数（`e98f95b4fd` 以前は **8** 固定）
 
-（ソース: `doc/NEWS/NEWS-3.3.0.md:457`, [`thread_sched.c:1823-1836`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/thread_sched.c#L1823-L1836)）
+（ソース: `doc/NEWS/NEWS-3.3.0.md:457`, [`thread_sched.c:1832-1845`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_sched.c#L1832-L1845)）
 
 ### SNT（Shared Native Thread）
 
@@ -91,7 +91,7 @@ SNT の retire（`17aeb89200`）: GRQ が空＝「全 Ractor が IO 待ちか終
 起こされても GRQ が空だったことが `SNT_IDLE_RETIRE`（デフォルト 3）回を超えて続くと、その SNT は自分で終了する（最後の 1 本は残す）。
 `e98f95b4fd` 時点にあった `SNT_KEEP_SECONDS`（デフォルト 0 で無効）は `1da2eea37c` で削除され、この仕組みに置き換わった。
 
-ソース: [`ractor_sched_deq`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/thread_sched.c#L1364)（`thread_sched.c:1364`）、[`ractor_sched_enq`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/thread_sched.c#L1302)（`thread_sched.c:1302`）
+ソース: [`ractor_sched_deq`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_sched.c#L1365)（`thread_sched.c:1365`）、[`ractor_sched_enq`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_sched.c#L1305)（`thread_sched.c:1305`）
 
 ### dedicated SNT（専有ネイティブスレッド）
 
@@ -111,7 +111,7 @@ flowchart LR
     end
 ```
 
-dedicated SNT になると [`native_thread_dedicated_inc`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/thread_sched.c#L1858)（`thread_sched.c:1858`）が呼ばれ、
+dedicated SNT になると [`native_thread_dedicated_inc`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_sched.c#L1867)（`thread_sched.c:1867`）が呼ばれ、
 スレッドは `rb_native_cond_wait(&th->nt->cond.readyq, ...)` で眠る。
 I/O 完了時に `rb_native_cond_signal(&th->nt->cond.readyq)` で起こされる。
 
@@ -140,7 +140,7 @@ stateDiagram-v2
     terminated --> [*]
 ```
 
-ソース: [`ractor_status_set`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/ractor.c#L181)（`ractor.c:181`）、状態名は [`ractor_status_str`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/ractor.c#L169)（`ractor.c:169`）
+ソース: [`ractor_status_set`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/ractor.c#L187)（`ractor.c:187`）、状態名は [`ractor_status_str`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/ractor.c#L175)（`ractor.c:175`）
 
 - **created**: メモリ確保済み、まだ実行開始前
 - **running**: Ruby コードを実行中
@@ -149,7 +149,7 @@ stateDiagram-v2
 
 ## 内部構造体
 
-### `rb_ractor_t`（[`ractor_core.h:98`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/ractor_core.h#L98)）
+### `rb_ractor_t`（[`ractor_core.h:103`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/ractor_core.h#L103)）
 
 Ractor の本体。`rb_ractor_struct` の typedef。
 
@@ -184,7 +184,7 @@ struct rb_ractor_struct {
 };
 ```
 
-### `rb_ractor_pub`（[`vm_core.h:2439`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/vm_core.h#L2439)）
+### `rb_ractor_pub`（[`vm_core.h:2811`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/vm_core.h#L2811)）
 
 Ruby レベルから見える公開フィールド。
 
@@ -198,7 +198,7 @@ struct rb_ractor_pub {
 };
 ```
 
-### `rb_ractor_sync`（[`ractor_core.h:33`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/ractor_core.h#L33)）
+### `rb_ractor_sync`（[`ractor_core.h:33`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/ractor_core.h#L33)）
 
 スレッド間で共有されるすべての状態。ractor lock（`sync.lock`）で保護される。
 
@@ -213,6 +213,9 @@ struct rb_ractor_sync {
     struct st_table        *ports;          // port_id → ractor_queue のハッシュ
     size_t                  next_port_id;
 
+    VALUE                   reply_port;     // 内部の要求（join / require など）の返事用に使い回す Port（993fd8f4a3、4.1.0）
+    bool                    reply_port_busy;
+
     struct ccan_list_head   off_queue_baskets; // どのキューにも載っていない送信中・受信中の basket
 
     struct ccan_list_head   monitors;       // join 待ちの監視 Ractor
@@ -220,7 +223,7 @@ struct rb_ractor_sync {
 };
 ```
 
-### `ractor_basket`（[`ractor_sync.c:250`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/ractor_sync.c#L250)）
+### `ractor_basket`（[`ractor_sync.c:214`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/ractor_sync.c#L214)）
 
 キューを流れるメッセージ1件。
 
@@ -236,14 +239,14 @@ struct ractor_basket {
 
     struct ccan_list_node node;     // キューへの侵入リストノード
 
-    enum ractor_basket_type type : 8;  // none / ref / copy / move
+    enum ractor_basket_type type : 8;  // none / ref / copy / move / exit
     bool has_courier;
     bool exception;
 };
 // b5d839dbca で 80 → 48 bytes に縮小
 ```
 
-### `ractor_queue`（[`ractor_sync.c:358`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/ractor_sync.c#L358)）
+### `ractor_queue`（[`ractor_sync.c:322`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/ractor_sync.c#L322)）
 
 メッセージの連結リストキュー。`recv_queue`（共通着信）と per-port キューの両方に使われる。
 
@@ -255,7 +258,7 @@ struct ractor_queue {
 };
 ```
 
-### `ractor_waiter`（[`ractor_core.h:207`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/ractor_core.h#L207)）
+### `ractor_waiter`（[`ractor_core.h:218`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/ractor_core.h#L218)）
 
 `ractor_wait` 中のスレッドを表す。`sync.waiters` リストに積まれる。
 
