@@ -10,6 +10,8 @@ biryani はストリームごとに Stream Ractor を作って使い捨ててい
 master では、per-Ractor GC のコスト（Ractor ごとの objspace 生成・retire GC・absorb）がワーカー数ぶんの回数に減り、最大 RSS も 2.2 GB から 55 MB になった。
 4.0.5 でも効果が大きいので、Ractor の使い捨てそのものが、どちらの Ruby でも主要なコストだったことになる。
 
+> **2026-12-27 追記**: 4.1.0 正式版 + biryani v0.0.18 では、プールなし 10,992 req/s、プール 4 で 21,249 req/s（約 1.9 倍）だった → [ruby-410-release](ruby-410-release.md)
+
 ## 詳細
 
 ### 条件
@@ -21,7 +23,7 @@ master では、per-Ractor GC のコスト（Ractor ごとの objspace 生成・
   - main Ractor が起動時にワーカーを N 個作り、shareable な定数に置く。ワーカーは `loop { Ractor.receive → proc.call → tx.send }` を続け、終了しない
   - Connection からの `rx.send(req, move: true)` を、ランダムに選んだワーカーへの `[req, stream_id, tx, proc]` の送信に置き換える
   - stream_id はどの接続でも 1, 3, 5... と同じ値になるので、ワーカーの振り分けには使わない
-  - エラー時に Connection が送る `nil`（Stream Ractor を終わらせる合図）は無視する
+  - エラー時に Connection が送る `nil`（Stream Ractor を終わらせる合図）は無視する（2026-12-27: biryani v0.0.17 で送られなくなったので、この処理は削除した）
 - スクリプト: `load/bench_compare_rubies.rb`（3 回、毎回サーバーを起動し直す）、`load/server_c25_m50.rb`（RSS・uprobe・FlameGraph 用）
 
 ### スループット（`-n10000`、3 回平均、req/s、失敗 0）

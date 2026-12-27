@@ -1,6 +1,6 @@
 ---
 date: 2026-05-17
-updated: 2026-11-09
+updated: 2026-12-27
 tags: [contribution]
 ---
 
@@ -26,19 +26,18 @@ tags: [contribution]
 
 | 候補 | 状態 |
 |------|------|
-| `objspace_absorb` の free page 連結を O(N²) → O(src) に | 候補（PR）。実験ビルドで効果確認済み |
-| master で IO を Ractor にコピーで渡せない | 候補（issue） |
-| グローバル GC の取り合いに負けると major GC が minor GC になり、`heap_prepare` が `rb_bug` で落ちる | 候補（未マージの PR ruby/ruby#19734 への情報提供。別案として、負けた側の local GC を省く PR）。計装ビルドで原因の経路と修正の効果を確認済み |
+| 4.1 で IO を Ractor にコピーで渡せない（NEWS に記載なし） | 候補（issue）。4.1.0 正式版でも同じ |
 
-詳細: [contributions/objspace-absorb-free-pages-tail](objspace-absorb-free-pages-tail.md), [contributions/ractor-io-copy-regression](ractor-io-copy-regression.md), [contributions/heap-prepare-pooled-page-global-gc](heap-prepare-pooled-page-global-gc.md)
+詳細: [contributions/ractor-io-copy-regression](ractor-io-copy-regression.md)
 
 ## 調査中
 
 | 候補 | 状態 |
 |------|------|
-| SNT 補充オーバーヘッド削減（ヒステリシス案） | 調査中（縮小側は上流で実装済み。次の実験: master `17aeb89200` で再計測）|
+| SNT 補充オーバーヘッド削減（ヒステリシス案） | 調査中（縮小側は上流で実装済み。4.1.0 で補充の条件も変わった。次の実験: 4.1.0 で再計測） |
+| `objspace_absorb` の free page 連結を O(N²) → O(src) に | 調査中（コードは 4.1.0 にも残るが、遅さは 4.1.0 では再現しない。根拠の取り直しが必要） |
 
-詳細: [contributions/snt-replenishment-overhead](snt-replenishment-overhead.md)
+詳細: [contributions/snt-replenishment-overhead](snt-replenishment-overhead.md), [contributions/objspace-absorb-free-pages-tail](objspace-absorb-free-pages-tail.md)
 
 ## クローズ済み
 
@@ -46,5 +45,6 @@ tags: [contribution]
 |------|------|
 | broadcast → signal | Linux では `pthread_cond_broadcast` は走らない（Win32 のみ） |
 | SNT タイムアウト時の nt 解放 + `SNT_KEEP_SECONDS` 有効化 | 上流で ko1 が実装済み（`dce74ebf04` nt 解放、`43793ca21a` SNT retire、`1da2eea37c` `SNT_KEEP_SECONDS` 削除） |
+| グローバル GC の取り合いに負けると major GC が minor GC になり、`heap_prepare` が `rb_bug` で落ちる | 上流で修正済み（PR ruby/ruby#19734、`8bf6b129d3`。4.1.0 に入り、`rake load` 30 回で再現せず） |
 
-詳細: [contributions/cond-signal-vs-broadcast](cond-signal-vs-broadcast.md), [contributions/snt-keep-seconds-enable](snt-keep-seconds-enable.md)
+詳細: [contributions/cond-signal-vs-broadcast](cond-signal-vs-broadcast.md), [contributions/snt-keep-seconds-enable](snt-keep-seconds-enable.md), [contributions/heap-prepare-pooled-page-global-gc](heap-prepare-pooled-page-global-gc.md)

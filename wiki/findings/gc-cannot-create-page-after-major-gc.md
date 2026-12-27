@@ -1,10 +1,17 @@
 ---
 date: 2026-11-03
-updated: 2026-11-09
+updated: 2026-12-27
 tags: [finding]
 ---
 
 # 4.1.0-preview1 で biryani が `[BUG] cannot create a new page after major GC` で落ちる
+
+> **2026-12-27 更新（解決）**: Ruby 4.1.0 で直った。PR [ruby/ruby#19734](https://github.com/ruby/ruby/pull/19734) が 2026-11-23 に `8bf6b129d3` としてマージされ、4.1.0 に入っている。
+> 4.1.0 + biryani v0.0.18 で `rake load` を 30 回流して一度も落ちず、PR の 1 行の再現も 5 回とも成功した（preview1 は同じ日に 5 回とも落ちた）。
+> マージされた変更は、下で試した 11-09 時点の版（`heap_prepare` で pool を `free_pages` に移す）とは**別の方法**である。
+> `gc_sweep_step` が、`free_pages` に 2 ページ以上あるヒープでだけページを pool に入れるようになった。1 ページしかないヒープのページは pool に入らないので、グローバル GC と重なって minor GC になる経路でも確保に行き詰まらない。
+>
+> 本ページは **4.1.0-preview1（`2d08b5f42f`）時点の記述**で、行番号と permalink も同コミットのまま残している。
 
 Ruby 4.1.0-preview1（`2d08b5f42f`）で biryani に `h2load -n10000 -c50 -m100 -t10`（`bundle exec rake load`）をかけると、
 ときどきプロセスが GC のページ確保（[`heap_prepare`](https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/gc/default/default.c#L3120-L3183)）の `rb_bug` で落ちる。

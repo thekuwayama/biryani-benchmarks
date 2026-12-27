@@ -1,10 +1,17 @@
 ---
 date: 2026-11-09
+updated: 2026-12-27
 type: issue
-status: 候補
+status: クローズ
 ---
 
 # グローバル GC の取り合いに負けると major GC が minor GC になり、`heap_prepare` が `rb_bug` で落ちる
+
+> **2026-12-27 更新（クローズ、上流で修正済み）**: PR [ruby/ruby#19734](https://github.com/ruby/ruby/pull/19734) が 2026-11-23 に `8bf6b129d3` としてマージされ、Ruby 4.1.0 に入った。
+> マージ版は、小さなヒープのページをそもそも pool に入れない方法に変わっている（下の比較表の「PR #19734」は 11-09 時点の版）。4.1.0 で `rake load` を 30 回流して一度も落ちなかった。
+> 案 A が対象にする「重なったときの余分な local GC」へのフォールスルー自体は 4.1.0 にも残っているが、クラッシュは起こさない。無駄の大きさを測っていないので、候補としては取り下げる。
+>
+> 本ページは **4.1.0-preview1（`2d08b5f42f`）時点の記述**で、行番号と permalink も同コミットのまま残している。
 
 per-Ractor GC（4.1.0-preview1 `2d08b5f42f`、上流 master `2cd57fe63d` も同じコード）で、Ractor の objspace のヒープが 1 ページしかないとき、
 `heap_prepare` が頼りにしている「2 回目の `gc_start` は major GC になる」が、別の Ractor のグローバル GC と重なると崩れる。

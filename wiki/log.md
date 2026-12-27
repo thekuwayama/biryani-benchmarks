@@ -4,6 +4,21 @@
 
 ---
 
+## [2026-12-27] maintenance | Ruby 4.1.0 正式版・biryani v0.0.18 に更新
+
+- `.ruby-version` を 4.1.0-preview1 → **4.1.0**（`149c31e378`、2026-12-25）に、`raw/ruby-src` を v4.1.0 に更新した。Lima VM の ruby-build を更新してビルドした。`Gemfile.lock` の bundler は 4.1.0.beta3 → 4.1.4（4.1.0 の同梱版。4.0.5 にも入れた）
+- `raw/biryani` を v0.0.16 `19b40e0` → **v0.0.18 `0a94fcc`** に更新した。Ractor に関わる変更は、Stream Ractor をリクエストの完成時に作るようになったこと（`c7627c0`）。`nil` を送らなくなったので、`load/ractor_pool_shim.rb` の `nil` の処理を削除した
+- preview1 → 4.1.0 は 3,224 コミットで、Ractor・スケジューラ・GC のファイルも変わっている。permalink は `git diff` で行の対応を求めて移行し、中身が変わった関数は範囲を確認し直した。
+  上流で解決した Q10 の 2 ページだけは、preview1 の permalink を残した → 変更点は `internals/upstream-scheduler-changes-2026.md`
+- 計測（`-c25 -m50`、3 回平均）: プールなし 4.0.5 8,886 / preview1 3,123 / **4.1.0 10,992 req/s**、プール 4 は 17,232 / 21,296 / 21,249。最大 RSS（プールなし）は約 70 MB / 2.1 GB / **約 190 MB** → `scenarios/ruby-410-release.md`（新規）
+- **Q10 のクラッシュは直った**: PR ruby/ruby#19734 が `8bf6b129d3` としてマージされた（11-09 に試した版とは別の方法）。`rake load` は 30 回とも成功、1 行の再現も 5 回とも成功 → 候補をクローズ
+- **absorb の O(N²)** はコードには残るが、4.1.0 では遅さが再現しない → 候補を「調査中」に戻した
+- IO のコピー不可は 4.1.0 でも同じで、NEWS にも記載がない
+- 動作確認（4.1.0）: `server_c25_m50`（プールなし・プール 4）・`bench_c`・`bench_m`・`bench_ruby_max_cpu`・`bench_cpu_bound`・`profile_rperf`・`rake load` はすべて全件成功した（`bench_c` の `-c1` / `-c5` は以前と同じく h2load が起動しない）
+- 次のステップ: 4.1.0 で `-c25 -m50` の FlameGraph と rperf を取り直す（CPU / wall time の内訳は 4.0.x のまま。SNT 補充の条件変更 `8bc77c0e18` の効果も見られる）
+
+---
+
 ## [2026-11-09] finding | Q10 解決 — グローバル GC と重なって major GC が minor GC になる
 
 - 11-03 に取っていたコアダンプと計装ビルド（Lima VM の `4.1.0-preview1-hptrace`）の結果を、まだ wiki に書いていなかったので読み直した。

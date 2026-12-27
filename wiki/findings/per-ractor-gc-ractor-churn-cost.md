@@ -1,10 +1,13 @@
 ---
 date: 2026-10-11
-updated: 2026-11-04
+updated: 2026-12-27
 tags: [finding]
 ---
 
 # per-Ractor GC で Ractor の使い捨てが高くつく（master 17aeb89200）
+
+> **2026-12-27 更新**: **Ruby 4.1.0 正式版では大きく改善した**。biryani（プールなし）は 10,992 req/s で 4.0.5（8,886 req/s）を上回り、最大 RSS は約 190 MB になった（preview1 は 3,123 req/s、2.1 GB）→ §5、[scenarios/ruby-410-release](../scenarios/ruby-410-release.md)。
+> §1〜§4 の数値は master `17aeb89200` / 4.1.0-preview1 での計測。permalink は v4.1.0 での位置に直してある。
 
 master の per-Ractor GC では、Ractor 1 つごとに次の処理が走る。
 
@@ -135,8 +138,25 @@ biryani の Stream Ractor をワーカーのプールに差し替えると（`lo
 スループットは 2,959 → 20,754 req/s で 4.0.5（プールありで 18,641 req/s）を上回り、最大 RSS は 2.2 GB → 55 MB になった。
 per-Ractor GC のコストは、Ractor を作っては捨てる使い方のときに表に出る（[scenarios/stream-ractor-pool](../scenarios/stream-ractor-pool.md)）。
 
+### 5. 4.1.0 での改善（2026-12-27）
+
+| | 4.0.5 | 4.1.0-preview1 | 4.1.0 |
+|---|---|---|---|
+| Ractor 20,000 個の逐次生成・`value` | 1.07 s | 4.13 s | **1.38 s** |
+| 同、20,000 個目の RSS | 11 MB | 677 MB | **23 MB** |
+| join せずに 20,000 個作って終了するまで | — | 5.43 s | **1.32 s** |
+| biryani `-c25 -m50`（プールなし、3 回平均） | 8,886 req/s | 3,123 req/s | **10,992 req/s** |
+
+- **§3 の RSS の増加はほぼなくなった**。`7a39a7a957`（2026-10-21）で、retire GC が空のページをページプールに返せるようになった。
+  それまでは空のページも終了した Ractor の objspace に残り、最大 12 枚（768 KB）が吸収先についてきた、とコミットメッセージにある
+- **§2 の O(N²) も計測では見えなくなった**。[`objspace_absorb` の末尾探索](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/gc/default/default.c#L10331-L10337)のコードは残っているが、join しない Ractor 5,000 / 10,000 / 20,000 個で 0.36 / 0.68 / 1.32 s と線形だった。
+  空のページが吸収先に渡らなくなり、辿るリストが伸びなくなったためと考えている（プロファイルでは確かめていない）
+- 初期ヒープが 256 KB に増えたこと（`6790274e7b`）の寄与は一部で、preview1 と同じ 1 KB に戻しても約 9,400 req/s 出る
+- Ractor ごとの objspace の生成・retire GC・absorb という構造は変わらない。プール化すると 4.1.0 でも約 1.9 倍（21,249 req/s）になる
+
 ## 関連ページ
 
+- [scenarios/ruby-410-release](../scenarios/ruby-410-release.md) — 4.1.0 での計測
 - [scenarios/stream-ractor-pool](../scenarios/stream-ractor-pool.md) — プール化で回避した計測
 
 - [scenarios/ruby-master-vs-405](../scenarios/ruby-master-vs-405.md)

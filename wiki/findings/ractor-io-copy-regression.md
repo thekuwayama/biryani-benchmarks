@@ -1,6 +1,6 @@
 ---
 date: 2026-10-11
-updated: 2026-11-03
+updated: 2026-12-27
 tags: [finding]
 ---
 
@@ -12,6 +12,10 @@ Ractor に渡すと `Ractor::Error: can not copy TCPServer object.` になる。
 
 > **2026-11-03 追記**: この挙動は **Ruby 4.1.0-preview1（`2d08b5f42f`、2026-10-11）にもそのまま入った**（Lima VM で上の再現コードを実行して確認）。
 > preview1 の NEWS にも記載はない。biryani 側は main `cac9ff9` で IO を move で渡すように直したので、biryani はシムなしで 4.1 でも動く（下記）。
+>
+> **2026-12-27 追記**: **4.1.0 正式版でも同じ**（`Ractor::Error: can not copy TCPServer object.`、move は動く）。4.1.0 の NEWS にも、IO をコピーで渡せなくなったことは書かれていない。
+> `doc/language/ractor.md` は `01f1065061`（2026-12-12）で現在の挙動に合わせて書き直され、「`#clone` される」という説明はなくなった。コピーできないものの例は `Thread` だけで、IO は「move できるもの」として挙がっている。
+> 関連する変更として、`db143863e8`（Bug #22804、2026-12-23）で、dump フックが返す値の中に IO が入っている場合も `Ractor::Error` になった。IO をコピーしないことが前提の修正である。
 
 ## 詳細
 

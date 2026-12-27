@@ -180,6 +180,9 @@ h2load ベンチマーク＋ FlameGraph を再取得して比較する（`/birya
 
 **2026-10-11 追記**: Stream Ractor をプール化すると、この固定コストはほぼ消え、master が 4.0.5 を上回った（[scenarios/stream-ractor-pool](../scenarios/stream-ractor-pool.md)）。
 
+**2026-12-27 追記**: 4.1.0 正式版では、プールなしでも 10,992 req/s で 4.0.5（8,886 req/s）を上回り、最大 RSS も 2.1 GB → 約 190 MB に下がった（[scenarios/ruby-410-release](../scenarios/ruby-410-release.md)）。
+マイクロベンチの RSS も 20,000 個で 677 MB → 23 MB になり、「終了した Ractor のメモリがグローバル GC までたまる」問題はほぼ解消した。残るのは、どのコミットが効いたかの切り分けだけである（`7a39a7a957` が有力）。
+
 以下は 2026-10-11 の計測前の記述。
 
 `17aeb89200` までに per-Ractor GC が入った（`5dd63db8ea` NEWS、2026-08-04）。各 Ractor は自分のヒープを自分のスレッドで回収し、
@@ -232,6 +235,8 @@ minor GC はグローバル GC が作った `free_pages` を捨て、ページ�
 
 最初の確認項目のうち、biryani なしの最小再現だけはまだない（`load/repro_heap_prepare_pooled.rb` では重なりが起きない）。
 
-コントリビュート候補: [contributions/heap-prepare-pooled-page-global-gc](../contributions/heap-prepare-pooled-page-global-gc.md)
+**2026-12-27 追記**: PR #19734 は `8bf6b129d3` としてマージされ、4.1.0 に入った。4.1.0 で `rake load` を 30 回流して一度も落ちなかった。
+
+コントリビュート候補（クローズ）: [contributions/heap-prepare-pooled-page-global-gc](../contributions/heap-prepare-pooled-page-global-gc.md)
 
 関連: [findings/per-ractor-gc-ractor-churn-cost](../findings/per-ractor-gc-ractor-churn-cost.md)

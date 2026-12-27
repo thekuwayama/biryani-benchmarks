@@ -2,7 +2,7 @@
 
 **ゴール**: ruby/ruby の Ractor にパフォーマンス関連のコントリビュートをする。
 
-最終更新: 2026-11-09（Q10 の原因を特定した。グローバル GC と重なって major GC が minor GC になり、`heap_prepare` が `rb_bug` で落ちる）
+最終更新: 2026-12-27（Ruby 4.1.0 正式版・biryani v0.0.18 に更新した。プールなしでも 4.0.5 を約 24% 上回り、Q10 のクラッシュも直った）
 
 ---
 
@@ -10,7 +10,7 @@
 
 - [status](status.md) — 現時点の総合的理解とコントリビュート候補
 - [log](log.md) — セッションの時系列記録
-- [source-reading-guide](source-reading-guide.md) — ruby/ruby ソースコードの読み方ガイド（v4.1.0-preview1 `2d08b5f42f` 基準）
+- [source-reading-guide](source-reading-guide.md) — ruby/ruby ソースコードの読み方ガイド（v4.1.0 `149c31e378` 基準）
 - [contributions/README](contributions/README.md) — コントリビュート候補の一覧と判断基準
 
 ---
@@ -21,6 +21,7 @@
 - [scenarios/sweep-m-parameter](scenarios/sweep-m-parameter.md) — `-m` スイープ（1〜100）: ピーク m=50、6,183 req/s。レイテンシは m に線形比例
 - [scenarios/sweep-c-parameter](scenarios/sweep-c-parameter.md) — `-c` スイープ（10〜100、m=50 固定）: ピーク c=25、7,695 req/s（全体最高）
 - [scenarios/sweep-ruby-max-cpu](scenarios/sweep-ruby-max-cpu.md) — **RUBY_MAX_CPU スイープ（I/O バウンド）**: 全3回実施。Ruby 4.0.5 unset は 4.0.2 比 +4.3%（e98f95b4fd は 4.0.5 に未含なので PR の効果ではない）
+- [scenarios/ruby-410-release](scenarios/ruby-410-release.md) — **Ruby 4.1.0 正式版**（biryani v0.0.18）: プールなし 10,992 req/s（4.0.5 比 +24%、preview1 の約 3.5 倍）、最大 RSS 約 190 MB。プール 4 で 21,249 req/s
 - [scenarios/ruby-master-vs-405](scenarios/ruby-master-vs-405.md) — **Ruby 4.0.5 vs master 17aeb89200**（biryani 0.0.15）: master は約 3,400 req/s（4.0.5 の約 43%）、最大 RSS 2.2 GB（約 20 倍）
 - [scenarios/stream-ractor-pool](scenarios/stream-ractor-pool.md) — **Stream Ractor のプール化**（シム）: 4.0.5 18,641 req/s（約 2.4 倍）、master 20,754 req/s（約 7 倍、4.0.5 を上回る）。最大 RSS 55 MB
 - [scenarios/sweep-ruby-max-cpu-cpu-bound](scenarios/sweep-ruby-max-cpu-cpu-bound.md) — **RUBY_MAX_CPU スイープ（CPU バウンド）**: ピーク cpu=4、1,317 req/s。デフォルト8より+5.5%
@@ -37,9 +38,9 @@
 - [findings/ractor-select-wait-breakdown](findings/ractor-select-wait-breakdown.md) — **Q1 解答**: Ractor.select 33.5% はブロッキング I/O との並行待機（構造的必然）
 - [findings/rperf-concurrent-vs-parallel](findings/rperf-concurrent-vs-parallel.md) — rperf の計測モデル：各 Ractor 独立の並行計測であり、実時間（並列）の重複を含む
 - [findings/ractor-pool-feasibility](findings/ractor-pool-feasibility.md) — **Q3 解答**: Ractor プールは実装可能。当初は効果が限定的と予想したが、2026-10-11 の実測で 4.0.5 でも約 2.4 倍になり訂正
-- [findings/per-ractor-gc-ractor-churn-cost](findings/per-ractor-gc-ractor-churn-cost.md) — **Q8**: master の per-Ractor GC では Ractor ごとに objspace 生成・retire GC・absorb が走る。`objspace_absorb` に O(N²) の末尾探索
-- [findings/gc-cannot-create-page-after-major-gc](findings/gc-cannot-create-page-after-major-gc.md) — **Q10 解答**: 4.1.0-preview1 で biryani（`-c50 -m100`）が `[BUG] cannot create a new page after major GC` で落ちる。1 ページのヒープの唯一のページが pool に残ったまま、`heap_prepare` が頼る major GC がグローバル GC との重なりで minor GC になるのが原因。PR ruby/ruby#19734 の変更で落ちなくなる
-- [findings/ractor-io-copy-regression](findings/ractor-io-copy-regression.md) — master・4.1.0-preview1 では IO を Ractor にコピーで渡せない（4.0.x は `#clone` で動いた）。biryani 0.0.15 が動かない（main `cac9ff9` で move に変更済み）
+- [findings/per-ractor-gc-ractor-churn-cost](findings/per-ractor-gc-ractor-churn-cost.md) — **Q8**: master の per-Ractor GC では Ractor ごとに objspace 生成・retire GC・absorb が走る。`objspace_absorb` に O(N²) の末尾探索。4.1.0 正式版では大きく改善した
+- [findings/gc-cannot-create-page-after-major-gc](findings/gc-cannot-create-page-after-major-gc.md) — **Q10 解答**: 4.1.0-preview1 で biryani（`-c50 -m100`）が `[BUG] cannot create a new page after major GC` で落ちる。1 ページのヒープの唯一のページが pool に残ったまま、`heap_prepare` が頼る major GC がグローバル GC との重なりで minor GC になるのが原因。PR ruby/ruby#19734 がマージされ、4.1.0 で直った
+- [findings/ractor-io-copy-regression](findings/ractor-io-copy-regression.md) — 4.1（正式版を含む）では IO を Ractor にコピーで渡せない（4.0.x は `#clone` で動いた）。biryani 0.0.15 が動かない（main `cac9ff9` で move に変更済み）
 - [findings/snt-keep-seconds-disabled](findings/snt-keep-seconds-disabled.md) — `SNT_KEEP_SECONDS = 0` により SNT プールが実行時に縮小しない（`e98f95b4fd` 時点。上流で削除済み、retire に置き換え）
 
 ---
@@ -47,7 +48,7 @@
 ## Ractor 内部実装
 
 - [internals/ractor-overview](internals/ractor-overview.md) — Ractor 全体像（OS マッピング・ライフサイクル・共有モデル・API）
-- [internals/biryani-ractor-architecture](internals/biryani-ractor-architecture.md) — biryani の Ractor 構造（接続 + recv_loop + ストリームごと生成）。v0.0.16 `19b40e0` の IO move 渡し・lingering close・peer 切断時の Connection 終了
+- [internals/biryani-ractor-architecture](internals/biryani-ractor-architecture.md) — biryani の Ractor 構造（接続 + recv_loop + ストリームごと生成）。v0.0.18 `0a94fcc` の IO move 渡し・lingering close・peer 切断時の Connection 終了・リクエスト完成時の Stream Ractor 生成
 - [internals/ractor-port-implementation](internals/ractor-port-implementation.md) — Ractor::Port の C 実装（recv_queue 二段キュー）
 - [internals/ractor-sync-wakeup](internals/ractor-sync-wakeup.md) — wakeup メカニズム精査（Win32 vs pthread 分岐・M:N スケジューラの実際のパス）
 - [internals/ractor-mn-snt-lifecycle](internals/ractor-mn-snt-lifecycle.md) — **Q5 解答**: SNT ライフサイクルと補充ロジック（thread_create_core ~10% の真因）
@@ -57,25 +58,25 @@
 - [source-reading-guide](source-reading-guide.md) — ソースコード読み方ガイド（推奨読書順・関数・行番号）
 - [internals/timer-waiting-list-sort](internals/timer-waiting-list-sort.md) — `timer_th.waiting` の O(n) ソート挿入 — biryani とは無関係（I/O はタイムアウトなし → O(1) パスを通る）。上流でタイマーホイール化され解決済み（`168eada435`）
 - [internals/nonblocking-io-mn-scheduler-path](internals/nonblocking-io-mn-scheduler-path.md) — **Q2 解答**: biryani をノンブロッキング I/O 化すれば epoll ベースの M:N スケジューラ経路に乗り、dedicated SNT を回避できる（実測未実施）
-- [internals/upstream-scheduler-changes-2026](internals/upstream-scheduler-changes-2026.md) — `e98f95b4fd` → `17aeb89200` の上流変更まとめ: スケジューラの `thread_sched.c` 化、SNT retire、タイマーホイール、`EPOLLONESHOT`、per-Ractor GC
+- [internals/upstream-scheduler-changes-2026](internals/upstream-scheduler-changes-2026.md) — `e98f95b4fd` → v4.1.0 の上流変更まとめ: スケジューラの `thread_sched.c` 化、SNT retire、タイマーホイール、`EPOLLONESHOT`、per-Ractor GC、preview1 → 4.1.0 の変更
 
 ---
 
 ## 未解決の疑問
 
-- [questions/README](questions/README.md) — Q1〜Q10（Q1・Q2・Q3・Q4・Q5 解決済み。Q6: 一部は上流で解決（SNT retire）、master で再計測待ち。Q7: 未着手 — biryani ノンブロッキング化の実測。Q8: 一部解決 — per-Ractor GC の Ractor ごとの固定コスト、プール化で回避できる。Q9: 未着手 — 4.0.5 でも Ractor の使い捨てが重い理由。Q10: 解決 — 4.1.0-preview1 の GC ページ確保の `rb_bug` は、グローバル GC との重なりで major GC が minor GC になるため）
+- [questions/README](questions/README.md) — Q1〜Q10（Q1・Q2・Q3・Q4・Q5 解決済み。Q6: 一部は上流で解決（SNT retire）、4.1.0 で再計測待ち。Q7: 未着手 — biryani ノンブロッキング化の実測。Q8: ほぼ解決 — per-Ractor GC の Ractor ごとの固定コスト。4.1.0 で大きく改善。Q9: 未着手 — 4.0.5 でも Ractor の使い捨てが重い理由。Q10: 解決 — 4.1.0-preview1 の GC ページ確保の `rb_bug` は、グローバル GC との重なりで major GC が minor GC になるため。4.1.0 で修正済み）
 
 ---
 
 ## コントリビュート候補
 
 - [contributions/default-max-cpu-cpu-count](contributions/default-max-cpu-cpu-count.md) — **★ マージ済み（e98f95b4fd）**: `default_max_cpu=8` → 物理 CPU 数に変更（I/O +3.1%・CPU +5.5%）
-- [contributions/objspace-absorb-free-pages-tail](contributions/objspace-absorb-free-pages-tail.md) — **候補（PR）**: `objspace_absorb` の free page 連結を O(N²) → O(src) に（実験ビルドで効果確認済み）
-- [contributions/ractor-io-copy-regression](contributions/ractor-io-copy-regression.md) — **候補（issue）**: master で IO を Ractor にコピーで渡せなくなった（4.1.0-preview1 に入り、NEWS に記載なし）
-- [contributions/heap-prepare-pooled-page-global-gc](contributions/heap-prepare-pooled-page-global-gc.md) — **候補**: `heap_prepare` の `rb_bug` を直す未マージの PR ruby/ruby#19734 に、グローバル GC との重なりという別のきっかけを伝える。別案は、負けた側の local GC を省く PR（どちらも計装ビルドで 20 回中 0 回）
-- [contributions/snt-replenishment-overhead](contributions/snt-replenishment-overhead.md) — **調査中**: SNT 補充の頻繁な pthread_create を削減（CPU ~10%）。縮小側は上流で実装済み、master で再計測待ち
+- [contributions/objspace-absorb-free-pages-tail](contributions/objspace-absorb-free-pages-tail.md) — **調査中**: `objspace_absorb` の free page 連結を O(N²) → O(src) に（コードは 4.1.0 にも残るが、遅さは再現しない。根拠の取り直しが必要）
+- [contributions/ractor-io-copy-regression](contributions/ractor-io-copy-regression.md) — **候補（issue）**: 4.1 で IO を Ractor にコピーで渡せなくなった（4.1.0 正式版でも同じで、NEWS に記載なし）
+- [contributions/snt-replenishment-overhead](contributions/snt-replenishment-overhead.md) — **調査中**: SNT 補充の頻繁な pthread_create を削減（CPU ~10%）。縮小側は上流で実装済み、4.1.0 で補充の条件も変わったので再計測待ち
 
 ### クローズ済み
 
 - [contributions/snt-keep-seconds-enable](contributions/snt-keep-seconds-enable.md) — SNT タイムアウト終了時の nt クリーンアップ修正 + SNT_KEEP_SECONDS 有効化 → 上流で実装済み（`dce74ebf04` / `43793ca21a`）
+- [contributions/heap-prepare-pooled-page-global-gc](contributions/heap-prepare-pooled-page-global-gc.md) — `heap_prepare` の `rb_bug`（グローバル GC との重なり）→ 上流で修正済み（PR ruby/ruby#19734、`8bf6b129d3`、4.1.0）
 - [contributions/cond-signal-vs-broadcast](contributions/cond-signal-vs-broadcast.md) — ~~broadcast → signal~~（前提誤り：Linux では broadcast は走らない）

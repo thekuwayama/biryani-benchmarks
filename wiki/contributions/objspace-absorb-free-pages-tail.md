@@ -1,14 +1,22 @@
 ---
 date: 2026-10-11
+updated: 2026-12-27
 type: pr
-status: 候補
+status: 調査中
 ---
 
 # objspace_absorb の free page チェーン連結を O(dst) から O(src) にする
 
+> **2026-12-27 更新（4.1.0 では効果が見えない）**: 対象のコードは Ruby 4.1.0 にもそのまま残っているが、下の「根拠」にあげた遅さは 4.1.0 では再現しない。
+> - Ractor 20,000 個の逐次生成・join は 1.38 s（preview1 は 4.13 s）。join しない 5,000 / 10,000 / 20,000 個も 0.36 / 0.68 / 1.32 s と線形
+> - `7a39a7a957`（2026-10-21）で空のページが吸収先に渡らなくなり、dst のリストが伸びなくなったためと考えている（未確認）
+>
+> このままでは PR の根拠にならない。出すなら、終了する Ractor が「一部だけ空いたページ」を多く残し、dst のリストが伸びる使い方で、4.1.0 でも遅くなることを示す必要がある
+> → [findings/per-ractor-gc-ractor-churn-cost](../findings/per-ractor-gc-ractor-churn-cost.md) §5
+
 ## 問題・提案
 
-per-Ractor GC（master `17aeb89200`）の [`objspace_absorb`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/gc/default/default.c#L10331-L10337)
+per-Ractor GC の [`objspace_absorb`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/gc/default/default.c#L10331-L10337)
 は、終了した Ractor の objspace（src）を別の objspace（dst）に統合する。そのとき src の free page チェーンを
 **dst のチェーンの末尾**に付けるために、dst の連結リストを毎回先頭から辿っている。
 
@@ -64,6 +72,7 @@ if (sheap->free_pages) {
 
 ## 次のステップ
 
+0. 4.1.0 で遅くなる条件があるかを確かめる（各 Ractor が生きたオブジェクトを少し残して終わるマイクロベンチと、`perf` での `objspace_absorb` の比率）。なければクローズする
 1. free page の順序を変えてよいかを確かめる。dst の自前ページを優先して使う（局所性）意図で末尾に付けているのかもしれない。
    先頭に付けると、src の部分的に空いたページから先に割り当てが進む
 2. 修正ビルドで `make test-all`（少なくとも `test/ruby/test_ractor.rb`、`test_gc.rb`）と `make btest` を通す

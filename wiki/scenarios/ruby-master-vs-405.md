@@ -9,6 +9,8 @@ biryani 0.0.15 を Ruby 4.0.5 と master `17aeb89200` で比べた。master は 
 最大 RSS は **約 20 倍**（2.2 GB vs 106 MB）になった。原因は per-Ractor GC で、Ractor を 1 つ使い捨てるたびに objspace の生成・retire GC・absorb が走る。
 詳しい分析は [findings/per-ractor-gc-ractor-churn-cost](../findings/per-ractor-gc-ractor-churn-cost.md) にまとめた。
 
+> **2026-12-27 追記**: 4.1.0 正式版では、プールなしでも 4.0.5 を約 24% 上回り、最大 RSS も約 190 MB に下がった → [ruby-410-release](ruby-410-release.md)
+
 ## 詳細
 
 ### 条件
