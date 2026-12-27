@@ -1,6 +1,6 @@
 ---
 date: 2026-05-17
-updated: 2026-11-08
+updated: 2026-12-27
 tags: [internals]
 ---
 
@@ -26,6 +26,12 @@ biryani のソースコード（`lib/biryani/server.rb`, `connection.rb`, `strea
 > - peer の切断による例外（`IOError` / `SystemCallError`、`PEER_CLOSED_ERRORS`）を Ractor の外に漏らさない。`Frame.read` は `ECONNRESET` などを EOF として扱い、`serve` / `Server` / recv_loop の close も例外を握りつぶす
 > - recv_loop の受信処理を `Connection.recv_frames` と `Connection.linger` に切り出した（下記）
 > - `handle_response` は、RST_STREAM などで閉じたストリームにはレスポンスを送らない。HPACK のデコードエラーは `COMPRESSION_ERROR` の接続エラーになる
+>
+> **2026-12-27 更新（`raw/biryani` を v0.0.18 `0a94fcc` に更新）**: Ractor に関わる変更は 1 点。
+> - `c7627c0`（v0.0.17）: **Stream Ractor を、ストリームを開いた時点ではなく、リクエストが完成した時点（`StreamContext#<<`）で作る**ようになった（下記）。
+>   完成しなかったストリームの Ractor が残らなくなり、エラー時に Stream Ractor を終わらせるための `nil` も送らなくなった
+> - ほかに、`Response#fields` が `Hash<String, Array<String>>` に統一された（v0.0.18、`7634968`。ハンドラは `res.fields['content-type'] = ['text/plain']` のように配列で渡す）。
+>   HPACK では、peer の `SETTINGS_HEADER_TABLE_SIZE` を encoder に適用するようになった
 
 ## Ractor の構造
 
@@ -105,7 +111,7 @@ end
 **lingering close**（main `15154b8`、v0.0.16 で `linger` に切り出し）: Connection Ractor が先に終わると `@port` が閉じ、`port.send` が `Ractor::ClosedError` を投げる。
 v0.0.16 では `loop` の中でこれを捕まえて `linger` に進む（`15154b8` では、`Ractor::ClosedError` が `StopIteration` のサブクラスなので `loop` が黙って抜けることを利用していた）。
 `linger` は相手が閉じるまで（最大 5 秒）受信データを読み捨ててから close する。未読データを残して close すると RST が飛ぶので、それを避けるためである。
-4.1.0-preview1 同梱の timeout 0.6.1 は、状態を Ractor ごとに持つ（[`Timeout::State.instance`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/lib/timeout.rb#L66-L74)（`lib/timeout.rb:66`）が `Ractor.store_if_absent` を使う）。
+Ruby 4.1.0 同梱の timeout は、状態を Ractor ごとに持つ（[`Timeout::State.instance`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/lib/timeout.rb#L66-L74)（`lib/timeout.rb:66`）が `Ractor.store_if_absent` を使う）。
 そのため lingering に入った recv_loop Ractor では、`Timeout.timeout` がその Ractor 用のタイムアウトスレッドを 1 つ作る。
 h2load のように `-c` 本の接続を最後まで使い回す負荷では、lingering に入るのは終了時の各接続 1 回だけで、スループットへの影響は小さいはず（未計測）。
 
@@ -137,28 +143,36 @@ C 実装の側では `ractor_selector__wait`（毎 wakeup で全ポートを走�
 
 ### Stream（`stream.rb`）
 
-HTTP/2 のストリームごとに 1 つの Ractor を生成する：
+HTTP/2 のストリームごとに 1 つの Ractor を生成する（v0.0.18）：
 
 ```ruby
 def initialize(tx, stream_id, proc)
   @rx = Ractor.new(tx, stream_id, proc) do |tx, stream_id, proc|
-    unless (req = Ractor.recv).nil?
-      res = HTTP::Response.default
-      begin
-        proc.call(req, res)
-        res.validate
-      rescue StandardError => e
-        res = HTTP::Response.internal_server_error
-      end
-      begin
-        tx.send([:response, res, stream_id], move: true)
-      rescue Ractor::ClosedError
-        # Connection がすでに終わっていたら、レスポンスは捨てる（main 60df001 以降）
-      end
+    req = Ractor.recv
+    res = HTTP::Response.default
+    begin
+      proc.call(req, res)
+      res.validate
+    rescue StandardError => e
+      res = HTTP::Response.internal_server_error
+    end
+    begin
+      tx.send([:response, res, stream_id], move: true)
+    rescue Ractor::ClosedError
+      # Connection がすでに終わっていたら、レスポンスは捨てる（main 60df001 以降）
     end
   end
 end
+
+# streams_context.rb — リクエストが完成したときに呼ばれる
+def <<(req)
+  Stream.new(@tx, @stream_id, @proc).rx.send(req, move: true)
+end
 ```
+
+v0.0.16 までは `StreamContext#initialize`（ストリームを開いた時点）で Ractor を作り、リクエストの完成を `Ractor.recv` で待っていた。
+v0.0.17 以降は END_STREAM まで受け取ってリクエストを組み立てた後に作る。ボディの受信中のストリームは Ractor を持たない。
+h2load の GET のように HEADERS だけで完成するリクエストでは、作るタイミングも同時 Ractor 数もほとんど変わらない。
 
 この Ractor は：
 1. `Ractor.recv` でリクエストを受け取る
