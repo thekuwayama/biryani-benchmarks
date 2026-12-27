@@ -33,4 +33,14 @@ rescue Errno::ECONNREFUSED
   retry
 end
 
-system("h2load -n#{N} -c#{C} -m#{M} -t#{T} http://localhost:#{PORT}")
+# main Ractor は既定では h2load の終了までブロックしたままになる。
+# MAIN_WAKE=<秒> を指定すると、その間隔で main Ractor を起こしながら待つ
+def run_h2load(cmd)
+  wake = ENV['MAIN_WAKE']
+  return system(cmd) if wake.nil?
+
+  pid = spawn(cmd)
+  sleep Float(wake) until Process.waitpid(pid, Process::WNOHANG)
+end
+
+run_h2load("h2load -n#{N} -c#{C} -m#{M} -t#{T} http://localhost:#{PORT}")

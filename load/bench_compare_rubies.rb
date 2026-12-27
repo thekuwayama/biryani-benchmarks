@@ -10,6 +10,7 @@
 #   CPUS   カンマ区切り。"unset" は RUBY_MAX_CPU 未設定（デフォルト: unset,4,8）
 #   REPEAT 各条件の繰り返し回数（デフォルト: 3）
 #   N      h2load の総リクエスト数（デフォルト: 10000）
+#   MAIN_WAKE サーバーの main Ractor を起こす間隔（秒）。未設定なら main Ractor は眠ったまま
 
 require 'socket'
 
@@ -36,7 +37,7 @@ SERVER_SCRIPT = <<~RUBY
     )
     server.run(s)
   end
-  sleep
+  ENV['MAIN_WAKE'] ? loop { sleep Float(ENV['MAIN_WAKE']) } : sleep
 RUBY
 
 # サーバーが起動前に落ちたら、待ち続けずに止める
