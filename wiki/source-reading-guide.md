@@ -174,7 +174,7 @@ flowchart LR
 | 読むべき箇所 | 内容 | wiki |
 |------------|------|------|
 | [`:509`（`native_thread_destroy_self`）](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_pthread.c#L509-L517) | retire する SNT が自分の nt を解放する | [upstream-scheduler-changes-2026](internals/upstream-scheduler-changes-2026.md) |
-| [`:832`（`native_thread_create0`）](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_pthread.c#L832-L868) | `pthread_create`（FlameGraph の `thread_create_core`） | [ractor-mn-snt-lifecycle](internals/ractor-mn-snt-lifecycle.md) |
+| [`:832`（`native_thread_create0`）](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_pthread.c#L832-L868) | `pthread_create`（SNT の生成） | [ractor-mn-snt-lifecycle](internals/ractor-mn-snt-lifecycle.md) |
 | [`:961`（`native_thread_default_max_cpu`）](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/thread_pthread.c#L961) | `sysconf(_SC_NPROCESSORS_ONLN)` による `max_cpu` のデフォルト値 | [contributions/default-max-cpu-cpu-count](contributions/default-max-cpu-cpu-count.md) |
 
 ---

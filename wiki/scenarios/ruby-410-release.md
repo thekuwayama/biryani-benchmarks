@@ -9,6 +9,8 @@ Ruby 4.1.0（`149c31e378`、2026-12-25）と biryani v0.0.18（`0a94fcc`）で�
 最大 RSS は preview1 の 2.1 GB から約 190 MB に下がった。preview1 で見えていた「Ractor の使い捨てが高くつく」問題は、4.1.0 で大きく改善している。
 Stream Ractor をプール化した場合は 4.1.0 でも約 21,200 req/s で、プールなしの約 1.9 倍になる。
 
+> **2026-12-27 追記**: 上の結果は `-n10000` の場合に限る。リクエスト数を増やすと、プールなしの 4.1.0 は遅くなり、RSS も増え続ける（下の「リクエスト数を増やした場合」）。
+
 ## 詳細
 
 ### 条件
@@ -43,6 +45,19 @@ Stream Ractor をプール化した場合は 4.1.0 でも約 21,200 req/s で、
 - 差が出るのはプールなしの場合だけで、プールありの preview1 と 4.1.0 は同じ速さである。改善したのは Ractor を作って捨てるときのコストだと分かる
 - preview1 のプールなしの値は、biryani v0.0.16 のとき（3,470 req/s、最大 RSS 2.2 GB）とほぼ同じ。biryani の更新（Stream Ractor をリクエストの完成時に作る）は、この負荷ではスループットを変えていない
 
+### リクエスト数を増やした場合（プールなし）
+
+| | `-n10000` | `-n50000` | `-n80000`（1 回） | `-n80000` の最大 RSS |
+|---|---|---|---|---|
+| 4.0.5 | 8,615 | 9,159 | 9,738 | 91 MB |
+| 4.1.0 | 11,106 | **6,922** | **5,624** | **1,005 MB** |
+| 4.1.0、main Ractor を 10 ms ごとに起こす（`MAIN_WAKE=0.01`） | 13,719 | **15,178** | — | — |
+
+（req/s。`-n10000` と `-n50000` は 3 回平均。上の表とは別に取り直した値）
+
+main Ractor が眠っていると、終了した Stream Ractor の objspace が吸収されずにたまる。`-n10000` の値にも影響が出ていて、main を起こすと約 24% 速い
+→ [findings/orphan-objspace-main-blocked](../findings/orphan-objspace-main-blocked.md)
+
 ### Ractor の初期ヒープの寄与（4.1.0、プールなし、各 2 回）
 
 4.1.0 では、非 main Ractor の初期ヒープが 1 KB（実質 1 ページ）から 256 KB になった（`6790274e7b`）。`RUBY_GC_RACTOR_HEAP_INIT_BYTES` で変えて比べた。
@@ -65,7 +80,7 @@ Stream Ractor をプール化した場合は 4.1.0 でも約 21,200 req/s で、
 | 同、20,000 個目の RSS | 11 MB | 677 MB | **23 MB** |
 | join せずに 5,000 / 10,000 / 20,000 個作って終了するまで | — | 0.70 / 2.32 / 5.43 s | **0.36 / 0.68 / 1.32 s** |
 
-4.1.0 では、どちらも所要時間が Ractor 数に対してほぼ線形で、RSS も増え続けない（各 1 回の計測）。
+4.1.0 では、どちらも所要時間が Ractor 数に対してほぼ線形で、RSS も増え続けない（各 1 回の計測）。ただし、どちらも main Ractor が動いている場合の値である。
 
 ### 安定性
 
@@ -79,6 +94,8 @@ Stream Ractor をプール化した場合は 4.1.0 でも約 21,200 req/s で、
 
 ## 関連ページ
 
+- [findings/profile-ruby-410](../findings/profile-ruby-410.md) — 4.1.0 の CPU / wall time の内訳
+- [findings/orphan-objspace-main-blocked](../findings/orphan-objspace-main-blocked.md) — リクエスト数を増やすと遅くなる原因
 - [findings/per-ractor-gc-ractor-churn-cost](../findings/per-ractor-gc-ractor-churn-cost.md) — preview1 までの Ractor 使い捨てコストの分析
 - [findings/gc-cannot-create-page-after-major-gc](../findings/gc-cannot-create-page-after-major-gc.md) — 4.1.0 で直ったクラッシュ
 - [scenarios/ruby-master-vs-405](ruby-master-vs-405.md) — 前回の比較（master `17aeb89200`）

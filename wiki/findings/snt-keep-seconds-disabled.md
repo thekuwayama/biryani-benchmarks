@@ -5,6 +5,10 @@ tags: [finding, internals]
 
 # `SNT_KEEP_SECONDS = 0` — SNT プールが実行時に縮小しない
 
+> **2026-12-27 訂正**: 本文の「`thread_create_core` ~10%」は SNT の補充を示す値ではない。
+> `thread_create_core` は SNT の補充（`pthread_create`）ではなく、Ractor ごとのスタックの確保と初期化のコストで、「~10%」は二重計上だった（正しくは `-c25 -m50` で 5.2%）。
+> 詳細: [findings/profile-ruby-410](profile-ruby-410.md)
+
 > **2026-10-11 注記**: 本ページは commit `e98f95b4fd` 時点の記述（リンクも同コミット）。`SNT_KEEP_SECONDS` は上流の `1da2eea37c`（2026-08-13）で削除され、`43793ca21a` の `SNT_IDLE_RETIRE` による retire に置き換わった。
 > 詳細: [internals/upstream-scheduler-changes-2026](../internals/upstream-scheduler-changes-2026.md)
 

@@ -5,6 +5,10 @@ tags: [internals]
 
 # M:N スケジューラ：SNT プールの成長と縮小
 
+> **2026-12-27 訂正**: 図の「`thread_create_core` ~10%」は SNT の補充のコストではない。
+> `thread_create_core` は SNT の補充（`pthread_create`）ではなく、Ractor ごとのスタックの確保と初期化のコストで、「~10%」は二重計上だった（正しくは `-c25 -m50` で 5.2%）。
+> 詳細: [findings/profile-ruby-410](../findings/profile-ruby-410.md)
+
 > **2026-10-11 注記**: 本ページは commit `e98f95b4fd` 時点の記述。縮小側の仕組み（`SNT_KEEP_SECONDS`）は上流で削除され、`SNT_IDLE_RETIRE` による retire（`43793ca21a`）と、retire 時の nt 解放（`dce74ebf04`）に置き換わった。
 > 「上限はあるが縮小がない」という非対称は `17aeb89200` では解消されている。
 > 詳細: [internals/upstream-scheduler-changes-2026](upstream-scheduler-changes-2026.md)

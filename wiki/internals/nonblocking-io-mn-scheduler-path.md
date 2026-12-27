@@ -5,6 +5,10 @@ tags: [internals, question]
 
 # ノンブロッキング I/O 化で M:N スケジューラの epoll パスに乗れるか（Q2 解答）
 
+> **2026-12-27 訂正**: epoll パスの分析は有効だが、`thread_create_core` が減るという見込みは成り立たない。
+> `thread_create_core` は SNT の補充（`pthread_create`）ではなく、Ractor ごとのスタックの確保と初期化のコストで、「~10%」は二重計上だった（正しくは `-c25 -m50` で 5.2%）。
+> 詳細: [findings/profile-ruby-410](../findings/profile-ruby-410.md)
+
 **結論**: 乗れる。biryani は現状ブロッキングソケットを使っており、`IO#read` は毎回 dedicated SNT
 を取得して OS レベルでブロックする（[[ractor-mn-snt-lifecycle]] の thread_create_core ~10% の直接原因）。
 ソケットを `O_NONBLOCK` にすれば、`read()` が `EAGAIN` を返すたびに Ruby 側は

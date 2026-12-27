@@ -6,6 +6,8 @@ tags: [finding]
 # rperf（wall モード）vs perf（CPU モード）— プロファイラ比較と新発見
 
 > **2026-10-11 注記**: Ruby 4.0.2 + biryani v0.0.12 での計測。v0.0.14 以降の biryani は `Ractor.select` を使わない（[internals/biryani-ractor-architecture](../internals/biryani-ractor-architecture.md)）。
+>
+> **2026-12-27 注記**: Ruby 4.1.0 + biryani v0.0.18 で取り直した → [profile-ruby-410](profile-ruby-410.md)。`IO#read` が約 48%、残りの大半が `Port#receive` という構造は同じ。
 
 ## プロファイラの動作結果
 

@@ -10,7 +10,11 @@ tags: [question]
 
 ## 未解決の疑問リスト
 
-### Q5: M:N モード下での FlameGraph の `thread_create_core` の解釈（→ 解決）
+### Q5: M:N モード下での FlameGraph の `thread_create_core` の解釈（→ 解決、2026-12-27 に訂正）
+
+**2026-12-27 訂正**: `thread_create_core` は SNT の補充ではなく、**Ractor ごとのスタックの確保と初期化**（`nt_alloc_stack`、`rb_ec_initialize_vm_stack` のページフォルト）だった。
+SNT の生成は 50,000 リクエストで 20 回（4.0.5）、497〜985 回（4.1.0）で、CPU の 0.3% 以下。「~10%」も二重計上で、正しくは 5.2%。
+詳細: [findings/profile-ruby-410](../findings/profile-ruby-410.md)。下の回答は当時の記述。
 
 **回答**（2026-05-17）:
 
@@ -91,7 +95,10 @@ M:N スケジューラ経由で `rb_native_cond_signal`（すでに signal）を
 
 → [contributions/cond-signal-vs-broadcast](../contributions/cond-signal-vs-broadcast.md) はクローズ。
 
-### Q6: dedicated SNT の生成コストを下げられるか（→ 一部は上流で解決、再計測待ち）
+### Q6: dedicated SNT の生成コストを下げられるか（→ クローズ）
+
+**2026-12-27**: 4.1.0 で再計測した。SNT の生成は CPU の 0.3% 以下で、下げる必要がなかった（Q5 の訂正を参照）。
+futex も 4.0.5 の 20.9% から 4.1.0 で 3.9% に減っている（[findings/profile-ruby-410](../findings/profile-ruby-410.md)）。以下は当時の記述。
 
 **2026-10-11 追記**: `17aeb89200` に更新したところ、ko1 が上流で SNT プールの縮小を実装していた。
 `43793ca21a` で `SNT_IDLE_RETIRE` による retire が入り、`dedicated_dec` 時にプールが満杯なら retire するようになった。
@@ -151,7 +158,7 @@ IO::WaitReadable/WaitWritable` + リトライに書き換える必要がある�
 即座に例外で落ちる可能性が高い。
 
 **確認したいこと**:
-- 実際に FlameGraph で `thread_create_core` ~10% が下がるか
+- FlameGraph の futex（4.0.5 で 20.9%）が下がるか（`thread_create_core` は I/O と関係がないと分かったので、対象から外した）
 - 短命コネクション・低同時実行数で epoll 登録コストが逆にオーバーヘッドにならないか（[internals/nonblocking-io-mn-scheduler-path](../internals/nonblocking-io-mn-scheduler-path.md) のリスク欄で指摘済み）
 - スループット（req/s）・レイテンシに正味のプラスがあるか
 
@@ -166,7 +173,7 @@ h2load ベンチマーク＋ FlameGraph を再取得して比較する（`/birya
 
 関連: [internals/ractor-mn-snt-lifecycle](../internals/ractor-mn-snt-lifecycle.md), [internals/biryani-ractor-architecture](../internals/biryani-ractor-architecture.md)
 
-### Q8: per-Ractor GC 下で、使い捨て Ractor の「死んだヒープの回収」は stop-the-world を誘発するか（→ 一部解決）
+### Q8: per-Ractor GC 下で、使い捨て Ractor の「死んだヒープの回収」は stop-the-world を誘発するか（→ 解決）
 
 **2026-10-11 計測結果**: STW の頻度より、**Ractor 1 つごとの固定コスト**が問題だった。master `17aeb89200` の biryani は 4.0.5 の約 43% のスループットで、最大 RSS は約 20 倍だった。
 
@@ -176,12 +183,13 @@ h2load ベンチマーク＋ FlameGraph を再取得して比較する（`/birya
 
 詳細: [findings/per-ractor-gc-ractor-churn-cost](../findings/per-ractor-gc-ractor-churn-cost.md)、[scenarios/ruby-master-vs-405](../scenarios/ruby-master-vs-405.md)
 
-残る問い: biryani で main Ractor がブロックしている間、orphan objspace の吸収（main 上の postponed job）が止まり、メモリがたまり続けるのか（仮説、未検証）。
+残る問い: biryani で main Ractor がブロックしている間、orphan objspace の吸収（main 上の postponed job）が止まり、メモリがたまり続けるのか。
+→ **そのとおりだった**（2026-12-27 検証）。4.1.0 でも起き、`-n50000` では main を起こすだけで 6,922 → 15,178 req/s になる（[findings/orphan-objspace-main-blocked](../findings/orphan-objspace-main-blocked.md)）。
 
 **2026-10-11 追記**: Stream Ractor をプール化すると、この固定コストはほぼ消え、master が 4.0.5 を上回った（[scenarios/stream-ractor-pool](../scenarios/stream-ractor-pool.md)）。
 
 **2026-12-27 追記**: 4.1.0 正式版では、プールなしでも 10,992 req/s で 4.0.5（8,886 req/s）を上回り、最大 RSS も 2.1 GB → 約 190 MB に下がった（[scenarios/ruby-410-release](../scenarios/ruby-410-release.md)）。
-マイクロベンチの RSS も 20,000 個で 677 MB → 23 MB になり、「終了した Ractor のメモリがグローバル GC までたまる」問題はほぼ解消した。残るのは、どのコミットが効いたかの切り分けだけである（`7a39a7a957` が有力）。
+マイクロベンチの RSS も 20,000 個で 677 MB → 23 MB になり、「終了した Ractor のメモリがグローバル GC までたまる」問題は、main Ractor が動いていればほぼ解消した（眠っている場合は上記）。残るのは、どのコミットが効いたかの切り分けだけである（`7a39a7a957` が有力）。
 
 以下は 2026-10-11 の計測前の記述。
 
@@ -208,6 +216,7 @@ Stream Ractor をプール化すると、**4.0.5 でもスループットが約 
 手がかり:
 - マイクロベンチ（Ractor を 1 つ作って `value` で回収、を繰り返す）では、4.0.5 は **Ractor 10 個ごとに GC が 1 回**走っていた（2,000 個で `GC.stat[:count]` が 203。4.0.5 はヒープが 1 つなので、すべて全体の GC）。Ractor の生成・終了が GC を誘発している可能性がある（[findings/per-ractor-gc-ractor-churn-cost](../findings/per-ractor-gc-ractor-churn-cost.md) の表）
 - futex は、Ractor（スレッド）の開始・終了時の同期（スケジューラのロック、`Ractor#value` / 終了待ち）から来ている可能性がある
+- 2026-12-27 の計測では、4.0.5 の futex 20.9% のうち約 11 ポイントが mutex の unlock（`rb_native_mutex_unlock`）経由で、ロックの取り合いが多い（[findings/profile-ruby-410](../findings/profile-ruby-410.md)）
 
 **確認したいこと**:
 - 4.0.5 で、何が GC を起こしているか（`GC.latest_gc_info(:major_by)` / `:gc_by`、malloc の増加量か、スレッドスタックか）

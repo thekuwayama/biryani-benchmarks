@@ -5,6 +5,10 @@ tags: [finding]
 
 # FlameGraph 比較 — `-c25 -m50` vs ベースライン（`-c50 -m100`）
 
+> **2026-12-27 訂正**: 「Ractor 生成コストの半減」の合計値は、親子関係にある関数を足している。
+> `thread_create_core` は SNT の補充（`pthread_create`）ではなく、Ractor ごとのスタックの確保と初期化のコストで、「~10%」は二重計上だった（正しくは `-c25 -m50` で 5.2%）。
+> 詳細: [findings/profile-ruby-410](profile-ruby-410.md)
+
 最高スループット構成（-c25 -m50、1,300 Ractors）とベースライン（-c50 -m100、5,100 Ractors）の CPU プロファイルを比較した。
 
 Raw sources: `raw/flamegraphs/flamegraph_c25_m50.svg`（比較元: `raw/flamegraphs/flamegraph_baseline.svg`）

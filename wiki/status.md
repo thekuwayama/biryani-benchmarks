@@ -42,7 +42,8 @@ biryani v0.0.14 以降の構成（`raw/biryani` は v0.0.18 `0a94fcc`。v0.0.15 
 | -c25 -m50 Ruby 4.0.5 + biryani 0.0.15 unset | 1,300 | **8,238**（biryani 0.0.12 比 +10%） |
 | -c25 -m50 **master `17aeb89200`** + biryani 0.0.15（IO move シム） | 1,300 | **約 3,400**（4.0.5 の約 43%、最大 RSS 2.2 GB） |
 | -c25 -m50 4.0.5 + biryani 0.0.18 unset | 1,300 | 8,886（最大 RSS 約 70 MB） |
-| -c25 -m50 **4.1.0** + biryani 0.0.18 unset | 1,300 | **10,992**（4.0.5 比 +24%、最大 RSS 約 190 MB） |
+| -c25 -m50 **4.1.0** + biryani 0.0.18 unset | 1,300 | **10,992**（4.0.5 比 +24%、最大 RSS 約 190 MB。`-n50000` では 6,922 で、4.0.5 の 9,159 を下回る） |
+| -c25 -m50 **4.1.0** + biryani 0.0.18 + main Ractor を 10 ms ごとに起こす | 1,300 | 13,719（`-n50000` では **15,178**） |
 | -c25 -m50 **4.1.0** + biryani 0.0.18 + **Stream プール 4**（シム） | — | **21,249**（プールなしの約 1.9 倍） |
 | -c25 -m50 4.0.5 + biryani 0.0.15 + **Stream プール 4**（シム） | — | **18,641**（プールなしの約 2.4 倍） |
 | -c25 -m50 **master** + biryani 0.0.15 + **Stream プール 4**（シム） | — | **20,754**（プールなしの約 7 倍、4.0.5 を上回る。最大 RSS 55 MB） |
@@ -55,11 +56,13 @@ biryani v0.0.14 以降の構成（`raw/biryani` は v0.0.18 `0a94fcc`。v0.0.15 
 → [scenarios/ruby-master-vs-405](scenarios/ruby-master-vs-405.md)、[findings/per-ractor-gc-ractor-churn-cost](findings/per-ractor-gc-ractor-churn-cost.md)、[findings/ractor-io-copy-regression](findings/ractor-io-copy-regression.md)
 
 **2026-12-27: Ruby 4.1.0 正式版 + biryani v0.0.18 に移行**: `.ruby-version` は 4.1.0（`149c31e378`、2026-12-25）。
-4.1.0 では、**プールなしでも 4.0.5 を約 24% 上回り**（10,992 vs 8,886 req/s）、最大 RSS は約 190 MB になった。preview1 で出ていた 3 つの問題のうち 2 つは解消した → [scenarios/ruby-410-release](scenarios/ruby-410-release.md)
+4.1.0 では、`-n10000` なら**プールなしでも 4.0.5 を約 24% 上回り**（10,992 vs 8,886 req/s）、最大 RSS は約 190 MB になった。
+**ただし、リクエスト数を増やすと遅くなり、メモリも増え続ける**（80,000 件で 5,624 req/s、1 GB。4.0.5 は 9,738 req/s、91 MB）。main Ractor が眠っていて、終了した Ractor の objspace が吸収されないため → [findings/orphan-objspace-main-blocked](findings/orphan-objspace-main-blocked.md)。
+preview1 で出ていた 3 つの問題のうち 2 つは解消した → [scenarios/ruby-410-release](scenarios/ruby-410-release.md)
 
 | preview1 での問題 | 4.1.0 |
 |---|---|
-| Ractor の使い捨てが高くつく（約 3,100 req/s、RSS 2.1 GB、run を重ねると OOM） | **解消**。10,992 req/s、約 190 MB。`bench_c` / `bench_m` の最大 RSS も 2.3〜2.4 GB → 0.33〜0.38 GB |
+| Ractor の使い捨てが高くつく（約 3,100 req/s、RSS 2.1 GB、run を重ねると OOM） | **大きく改善したが、main Ractor が眠っていると残る**（上記）。`-n10000` で 10,992 req/s、約 190 MB。`bench_c` / `bench_m` の最大 RSS も 2.3〜2.4 GB → 0.33〜0.38 GB |
 | `[BUG] cannot create a new page after major GC` で落ちる（Q10） | **解消**。PR ruby/ruby#19734（`8bf6b129d3`）が入り、`rake load` 30 回で 0 回 → [findings/gc-cannot-create-page-after-major-gc](findings/gc-cannot-create-page-after-major-gc.md) |
 | IO を Ractor にコピーで渡せない（NEWS に記載なし） | **変わらない**。biryani は `cac9ff9` から move で渡しているので影響なし |
 
@@ -69,47 +72,42 @@ Stream Ractor のプール化は 4.1.0 でも約 1.9 倍（21,249 req/s）にな
 
 ## Wall time の内訳（rperf、-c25 -m50）
 
-Ruby 4.0.2 + biryani 0.0.12 での計測（`Ractor.select` は v0.0.12 の構成。v0.0.15 では単一ポートの `Port#receive` に変わったので、取り直しが必要）。
+biryani v0.0.18、`-n50000`（flat）:
 
-```
-IO#read          47.9%  ← recv_loop がソケット読み込み待ち
-Ractor.select    33.5%  ← select_loop が次のイベント待機
-IO#write         14.6%  ← レスポンス書き込み
-Ractor.new        0.0%  ← Ractor 生成は wall time でほぼゼロ
-```
+| メソッド | 4.0.5 | 4.1.0 |
+|---|---|---|
+| `IO#read`（recv_loop がソケットを待つ） | 48.0% | 47.7% |
+| `Ractor::Port#receive`（select_loop が次のイベントを待つ） | 32.7% | 46.1% |
+| `IO#write`（レスポンスの書き込み） | 14.8% | 2.9% |
 
-**biryani は I/O バウンド**。Ractor 生成・同期は wall time のボトルネックではない。
+**biryani は I/O バウンド**で、この構造は 4.0.2 + biryani 0.0.12 のとき（`IO#read` 47.9%、`Ractor.select` 33.5%、`IO#write` 14.6%）から変わっていない。
+`Port#receive` の待ちは、`IO#read` がブロックしている間に select_loop も並行して待つ **構造的必然**である。2 つの Ractor の wall time が同じ実時間を別々に数えるので、
+rperf の数値は加算できない（[findings/rperf-concurrent-vs-parallel](findings/rperf-concurrent-vs-parallel.md)）。
+4.1.0 の rperf は、CPU を使っているメソッドのサンプルをほとんど取れない。CPU の内訳は perf で見る。
 
-`Ractor.select` の 33.5% は `IO#read` がブロックしている間に select_loop も並行して待機する
-**構造的必然**であり、2 つの Ractor の wall time が同じ実時間を別々にカウントする。
-→ rperf の数値は加算できない（[findings/rperf-concurrent-vs-parallel](findings/rperf-concurrent-vs-parallel.md)）
-
-詳細: [findings/rperf-wall-vs-perf-cpu](findings/rperf-wall-vs-perf-cpu.md),
+詳細: [findings/profile-ruby-410](findings/profile-ruby-410.md)、[findings/rperf-wall-vs-perf-cpu](findings/rperf-wall-vs-perf-cpu.md)（4.0.2）、
 [findings/ractor-select-wait-breakdown](findings/ractor-select-wait-breakdown.md)
 
 ---
 
 ## CPU の内訳（perf、-c25 -m50）
 
-Ruby 4.0.2 + biryani 0.0.12（`-F 99`）:
+biryani v0.0.18、`-n50000`、`-F 499`、ruby プロセス内の inclusive（行どうしは重なる）:
 
-```
-thread_create_core  ~10%  ← SNT 補充コスト（IO#read が引き金）
-futex 同期          ~11%  ← ブロッキング I/O による dedicated SNT の cond_signal/wait
-GC                   ~8%
-Ruby VM 実行        ~14%
-unknown             ~24%
-```
+| | 4.0.5 | 4.1.0 | 4.1.0 main 起床 | 4.1.0 プール 8 |
+|---|---|---|---|---|
+| CPU 時間の合計 | 9.11 s | 10.96 s | 6.09 s | 3.67 s |
+| `vm_exec_core` | 12.6% | 11.6% | 16.4% | 29.3% |
+| GC 全体 | 13.6% | 28.8% | 23.7% | 8.0% |
+| page fault | 1.9% | 9.9% | 10.1% | 0.7% |
+| futex | 20.9% | 3.9% | 5.0% | 2.7% |
+| `thread_create_core` | 2.0% | 0.9% | 1.1% | 0.0% |
 
-Ruby 4.0.5 + biryani 0.0.15（IO move シム、`-F 499`、ruby プロセス内の inclusive）: futex 17.2%、GC 19.3%、`vm_exec_core` 11.6%、`thread_create_core` 3.0%。
-サンプリング周波数も変わっているので、上と単純には比べられない（[scenarios/ruby-master-vs-405](scenarios/ruby-master-vs-405.md)）。
-master `17aeb89200` では GC が 72.6%（absorb 修正後も 38.7%）で、律速が GC に移った。4.1.0 正式版の内訳はまだ取っていない。
+- 4.1.0 では futex がほぼ消え、Ractor ごとのヒープを用意して返すコスト（GC、page fault）が主になった
+- **main Ractor が眠っていると、終了した Ractor の objspace がたまり、CPU 時間が約 1.8 倍になる** → [findings/orphan-objspace-main-blocked](findings/orphan-objspace-main-blocked.md)
+- `thread_create_core` は、Ractor ごとのスタックの確保と初期化のコストである。以前は「SNT の補充（`pthread_create`）で ~10%」と説明していたが、2026-12-27 に訂正した（値も二重計上で、正しくは 4.0.2 で 5.2%）
 
-`thread_create_core ~10%` は Ractor.new の直接コストではなく、`IO#read` が dedicated SNT を
-取得するたびに `snt_cnt` が減少し、SNT 補充（`pthread_create`）が走る間接コスト。
-
-詳細: [findings/flamegraph-c25-m50-vs-baseline](findings/flamegraph-c25-m50-vs-baseline.md),
-[internals/ractor-mn-snt-lifecycle](internals/ractor-mn-snt-lifecycle.md)
+詳細: [findings/profile-ruby-410](findings/profile-ruby-410.md)、[scenarios/ruby-master-vs-405](scenarios/ruby-master-vs-405.md)（master `17aeb89200`）、[findings/flamegraph-c25-m50-vs-baseline](findings/flamegraph-c25-m50-vs-baseline.md)（4.0.2）
 
 ---
 
@@ -120,7 +118,7 @@ Ruby 3.3+ の非 main Ractor は M:N スケジューラを使用。M Ruby スレ
 - デフォルト SNT 上限: `default_max_cpu` = CPU 数（`sysconf(_SC_NPROCESSORS_ONLN)`、オンラインの論理 CPU 数）。e98f95b4fd（2026-06-06）でマージ済み。4.0.x（4.0.7 まで）には入っておらず、master のみ。変更前は固定値 8
 - `IO#read` → dedicated SNT 取得 → `snt_cnt--` → `native_thread_check_and_create_shared` で補充
 - ブロック中の Ractor は SNT を解放して休眠（M:N の恩恵）
-- **上流 master（`17aeb89200`、2026-10-10。4.1.0-preview1 も同じ）での変化**: スケジューラは `thread_sched.c` / `thread_sched_mn.c` に移った。余った SNT は retire するようになり（`43793ca21a`、`SNT_KEEP_SECONDS` は削除）、タイムアウト付き待ちはタイマーホイール化され、I/O 待ちは `EPOLLONESHOT` 化された。per-Ractor GC も入った。上の CPU 内訳は Ruby 4.0.2 での計測なので、4.1.0 での再計測が必要。4.1.0 では、タイマーからの SNT の補充に条件が付いた（`8bc77c0e18`） → [internals/upstream-scheduler-changes-2026](internals/upstream-scheduler-changes-2026.md)
+- **上流 master（`17aeb89200`、2026-10-10。4.1.0-preview1 も同じ）での変化**: スケジューラは `thread_sched.c` / `thread_sched_mn.c` に移った。余った SNT は retire するようになり（`43793ca21a`、`SNT_KEEP_SECONDS` は削除）、タイムアウト付き待ちはタイマーホイール化され、I/O 待ちは `EPOLLONESHOT` 化された。per-Ractor GC も入った。4.1.0 では、タイマーからの SNT の補充に条件が付いた（`8bc77c0e18`）。biryani の 50,000 リクエストで作られる OS スレッドは 4.0.5 が 20、4.1.0 が 497〜985 で、CPU はどちらも 0.3% 以下 → [internals/upstream-scheduler-changes-2026](internals/upstream-scheduler-changes-2026.md)
 
 詳細: [internals/ractor-mn-snt-lifecycle](internals/ractor-mn-snt-lifecycle.md)
 
@@ -145,10 +143,10 @@ rperf は並行計測（重複あり）なので複数 Ractor の数値を合算
 | Q2 | IO#read のノンブロッキング化の可否 | **解決**（EAGAIN 時のみ epoll パス。実測は Q7） |
 | Q3 | Ractor プールの効果 | **解決**（2026-10-11 の実測で、4.0.5 で約 2.4 倍・master で約 7 倍。以前の「限定的」という予想は外れた） |
 | Q4 | pthread_cond_broadcast の最適化 | **クローズ**（Linux では走らない） |
-| Q5 | FlameGraph の thread_create_core の解釈 | **解決**（SNT 補充コスト） |
-| Q6 | dedicated SNT のコストを下げられるか | 一部は上流で解決（SNT retire、4.1.0 で補充の条件も変更）。4.1.0 で再計測待ち |
+| Q5 | FlameGraph の thread_create_core の解釈 | **解決**（2026-12-27 に訂正: SNT の補充ではなく、Ractor ごとのスタックの確保と初期化） |
+| Q6 | dedicated SNT のコストを下げられるか | **クローズ**（SNT の生成は CPU の 0.3% 以下で、下げる必要がない） |
 | Q7 | biryani ノンブロッキング化の実測 | 未着手 |
-| Q8 | per-Ractor GC 下で、使い捨て Ractor の回収は STW を誘発するか | ほぼ解決（STW より Ractor ごとの固定コストが問題だった。4.1.0 で大きく改善し、プール化でさらに約 1.9 倍） |
+| Q8 | per-Ractor GC 下で、使い捨て Ractor の回収は STW を誘発するか | **解決**（STW より Ractor ごとの固定コストが問題だった。4.1.0 で改善したが、main Ractor が眠っていると objspace がたまる） |
 | Q9 | 4.0.5 でも Ractor の使い捨てはなぜ重いのか | 未着手 |
 | Q10 | 4.1.0-preview1 の `[BUG] cannot create a new page after major GC` の経路 | **解決**（グローバル GC と重なって major GC が minor GC になり、1 ページのヒープの唯一のページが pool に残る。4.1.0 で修正済み） |
 
@@ -161,7 +159,8 @@ rperf は並行計測（重複あり）なので複数 Ractor の数値を合算
 | 候補 | 状態 | 根拠 |
 |------|------|------|
 | `default_max_cpu` を物理 CPU 数に | **マージ済み（e98f95b4fd）** | RUBY_MAX_CPU=4 で +3%（I/O）・+5.5%（CPU）、ko1 の TODO コメント |
-| SNT 補充オーバーヘッド削減 | 調査中（4.1.0 で再計測待ち） | thread_create_core ~10%。縮小側は上流で実装済み |
+| **main Ractor がブロックしていると objspace がたまり続ける** | **候補（issue）** | biryani `-n50000` で 6,922 → 15,178 req/s（main を起こした場合）。biryani なしの再現スクリプトあり |
+| SNT 補充オーバーヘッド削減 | **クローズ**（前提が誤り） | `thread_create_core` は SNT の補充ではなかった。SNT の生成は CPU の 0.3% 以下 |
 | SNT タイムアウト時の nt 解放 + `SNT_KEEP_SECONDS` 有効化 | **クローズ**（上流で実装済み: `dce74ebf04` / `43793ca21a`） | — |
 | `objspace_absorb` の free page 連結を O(N²) → O(src) に | 調査中（根拠の取り直しが必要） | コードは 4.1.0 にも残るが、遅さは 4.1.0 では再現しない（逐次生成 20,000 個: 4.13 s → 1.38 s、join しない場合も線形） |
 | 4.1 で IO を Ractor にコピーで渡せない | **候補（issue）** | 4.0.x では `#clone` で動いた。4.1.0 正式版でも同じで、NEWS に記載なし |

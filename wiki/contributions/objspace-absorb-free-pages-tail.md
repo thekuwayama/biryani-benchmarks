@@ -72,7 +72,9 @@ if (sheap->free_pages) {
 
 ## 次のステップ
 
-0. 4.1.0 で遅くなる条件があるかを確かめる（各 Ractor が生きたオブジェクトを少し残して終わるマイクロベンチと、`perf` での `objspace_absorb` の比率）。なければクローズする
+0. 4.1.0 で遅くなる条件があるかを確かめる。なければクローズする
+   - `perf` での比率は確認済み: biryani `-n50000` で `objspace_absorb` は 0.3%（main Ractor を起こした場合も 0.4%）（[findings/profile-ruby-410](../findings/profile-ruby-410.md)）
+   - 残り: 各 Ractor が生きたオブジェクトを少し残して終わるマイクロベンチ
 1. free page の順序を変えてよいかを確かめる。dst の自前ページを優先して使う（局所性）意図で末尾に付けているのかもしれない。
    先頭に付けると、src の部分的に空いたページから先に割り当てが進む
 2. 修正ビルドで `make test-all`（少なくとも `test/ruby/test_ractor.rb`、`test_gc.rb`）と `make btest` を通す

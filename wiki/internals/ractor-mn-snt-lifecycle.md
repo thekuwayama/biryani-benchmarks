@@ -5,6 +5,10 @@ tags: [internals]
 
 # M:N スケジューラの SNT ライフサイクルと補充ロジック
 
+> **2026-12-27 訂正**: SNT の種類と補充の条件の説明は有効だが、FlameGraph との対応（Q5 の回答）は誤りだった。
+> `thread_create_core` は SNT の補充（`pthread_create`）ではなく、Ractor ごとのスタックの確保と初期化のコストで、「~10%」は二重計上だった（正しくは `-c25 -m50` で 5.2%）。
+> 詳細: [findings/profile-ruby-410](../findings/profile-ruby-410.md)
+
 > **2026-10-11 注記**: 本文中の `thread_pthread.c:NNN` / `thread_pthread_mn.c:NNN` は commit `e98f95b4fd` 時点の行番号。`17aeb89200` ではスケジューラが `thread_sched.c` / `thread_sched_mn.c` に移った。
 > また、SNT は余れば retire するようになった（`43793ca21a`）。新しい位置の対応表は [upstream-scheduler-changes-2026.md](upstream-scheduler-changes-2026.md) を参照。
 

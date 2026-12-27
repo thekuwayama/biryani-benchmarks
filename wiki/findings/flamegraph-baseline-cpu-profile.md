@@ -26,6 +26,8 @@ Raw source: `raw/flamegraphs/flamegraph_baseline.svg`
 
 ### Ractor 生成コスト（~12%）
 
+> **2026-12-27 訂正**: `nt_alloc_stack` は `thread_create_core` の子なので足せない。Ractor 生成のコストは 7.1% で、内容は OS スレッドの生成ではなく、Ractor ごとのスタックの確保と初期化だった（[profile-ruby-410](profile-ruby-410.md)）。
+
 `thread_create_core` + `nt_alloc_stack` 合計で約 12% の CPU 時間を消費している。biryani の実装では接続ごと（またはリクエストごと）に Ractor を生成している可能性があり、そのスレッド生成オーバーヘッドがプロファイルに現れている。Ractor はユーザーレベルのグリーンスレッドではなく OS スレッドにマッピングされているため、生成コストが重い。
 
 ### futex による同期オーバーヘッド（~16%）

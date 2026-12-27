@@ -2,10 +2,16 @@
 date: 2026-05-17
 updated: 2026-12-27
 type: issue
-status: 調査中
+status: クローズ
 ---
 
 # M:N スケジューラ：SNT 補充コストの削減
+
+> **2026-12-27 クローズ（前提が誤り）**: `thread_create_core` は SNT の補充（`pthread_create`）ではなく、Ractor ごとのスタックの確保と初期化だった。
+> - 50,000 リクエストで作られる OS スレッドは 4.0.5 で 20、4.1.0 で 497〜985。`clone3` の CPU は 0.3% 以下で、削る余地がない
+> - 「~10%」は、親子関係にある `thread_create_core` と `native_thread_create`（どちらも 5.24%）を足した二重計上だった。当時の SVG にも `clone` / `pthread_create` のフレームはない
+>
+> 詳細: [findings/profile-ruby-410](../findings/profile-ruby-410.md)。以下は当時の記述。
 
 > **2026-10-11 追記（submodule を `17aeb89200` に更新）**: 上流で ko1 が SNT プールの縮小を実装した。
 > `43793ca21a`（2026-08-12）で「起こされても GRQ が空」が `SNT_IDLE_RETIRE`（3）回を超えて続いた SNT が自分で終了するようになり、

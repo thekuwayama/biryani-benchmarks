@@ -196,8 +196,8 @@ main `15154b8` 以降は、Connection Ractor が終わった後も recv_loop Rac
 
 | FlameGraph の観察 | アーキテクチャ的な説明 |
 |-------------------|----------------------|
-| `thread_create_core` 12% | ストリームごとに Ractor（= OS スレッド）を生成。プールなし |
-| `nt_alloc_stack` 5% | 各スレッド生成時のスタック確保コスト |
+| `thread_create_core` 7% | ストリームごとに Ractor を生成し、そのたびにスタックを確保・初期化する。プールなし |
+| `nt_alloc_stack` 5% | Ractor ごとのスタック確保コスト（上の `thread_create_core` に含まれる） |
 | `do_futex` / `futex_wake` 計 ~16% | ブロッキング I/O（`IO#read`）による dedicated SNT の `cond_signal` / `cond_wait`（M:N スケジューラの `cond.readyq`）。詳細は [findings/futex-mn-scheduler-dedicated-nt](../findings/futex-mn-scheduler-dedicated-nt.md) |
 | GC ~11% | ストリームごとにオブジェクトが生成・破棄されるため |
 

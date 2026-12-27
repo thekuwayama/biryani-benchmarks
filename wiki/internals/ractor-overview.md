@@ -123,9 +123,8 @@ biryani の `-c25 -m50` では 1,300 の非 main Ractor が起動する。
 M:N モードではこれらは **最大 8 OS スレッド（+ ブロッキング操作用の追加スレッド）** を共有する。
 「1,300 Ractors = 1,300 OS スレッド」ではない。
 
-ただし FlameGraph では `thread_create_core` が 5〜10% 現れており、
-実際に多くの OS スレッドが生成されていることを示している。ブロッキング I/O（`IO#read` 47.9%）
-のたびに追加の OS スレッドが生成される可能性があり、要調査。
+FlameGraph の `thread_create_core`（5〜7%）は、OS スレッドではなく、Ractor ごとのスタックの確保と初期化のコストである。
+50,000 リクエストで作られる OS スレッドは、4.0.5 で 20、4.1.0 で 497〜985 だった（[findings/profile-ruby-410](../findings/profile-ruby-410.md)）。
 
 ## ライフサイクル
 
@@ -327,7 +326,7 @@ Ractor-shareable なオブジェクト（参照共有可能）:
 |------|------|
 | 生成コスト | Ruby スレッド生成 + SNT への登録（M:N 下では OS スレッド生成より軽い） |
 | wall time | biryani 実測で `Ractor.new` 0.0%（I/O 待機に比べて無視できる） |
-| CPU 時間 | perf 実測で ~5-10%（`thread_create_core` + `nt_alloc_stack`） ※要因は調査中 |
+| CPU 時間 | `thread_create_core` は 4.0.2 で 5〜7%、4.0.5 で 2.0%、4.1.0 で 0.9%（スタックの確保と初期化） |
 | 同期 | 1 send = `rb_native_cond_signal`（per-SNT）。`90e729c9bc` でスケジューラが POSIX と Windows で共通化され、Win32 専用の `pthread_cond_broadcast` パスはなくなった |
 | OS スレッド数 | M:N モード、N = 論理 CPU 数（`e98f95b4fd` で変更、旧デフォルト 8）+ ブロッキング操作用追加スレッド。余った SNT は retire する（`43793ca21a`） |
 

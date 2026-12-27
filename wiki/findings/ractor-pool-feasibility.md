@@ -11,6 +11,8 @@ tags: [finding]
 > 4.0.5 でも、プールにより futex 17.2% → 6.5%、GC 19.3% → 10.6% と減り、Ruby のコードを実行している割合（`vm_exec_core`）は 11.6% → 20.7% と増えた。
 > この予想は `thread_create_core` の原因（IO#read）だけを見ていて、Ractor の生成・終了に伴う GC と futex のコストを見落としていた。
 > 詳細: [scenarios/stream-ractor-pool](../scenarios/stream-ractor-pool.md)
+>
+> **2026-12-27 訂正**: `thread_create_core` の原因を IO#read による SNT の補充とした説明も誤りで、Ractor ごとのスタックの確保と初期化だった。プール化すると 0.0% になる（[profile-ruby-410](profile-ruby-410.md)）
 
 ## 結論
 

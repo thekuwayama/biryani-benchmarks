@@ -150,12 +150,15 @@ per-Ractor GC のコストは、Ractor を作っては捨てる使い方のと�
 - **§3 の RSS の増加はほぼなくなった**。`7a39a7a957`（2026-10-21）で、retire GC が空のページをページプールに返せるようになった。
   それまでは空のページも終了した Ractor の objspace に残り、最大 12 枚（768 KB）が吸収先についてきた、とコミットメッセージにある
 - **§2 の O(N²) も計測では見えなくなった**。[`objspace_absorb` の末尾探索](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/gc/default/default.c#L10331-L10337)のコードは残っているが、join しない Ractor 5,000 / 10,000 / 20,000 個で 0.36 / 0.68 / 1.32 s と線形だった。
-  空のページが吸収先に渡らなくなり、辿るリストが伸びなくなったためと考えている（プロファイルでは確かめていない）
+  空のページが吸収先に渡らなくなり、辿るリストが伸びなくなったためと考えている。FlameGraph でも `objspace_absorb` は 0.3〜0.4% しかない（[profile-ruby-410](profile-ruby-410.md)）
 - 初期ヒープが 256 KB に増えたこと（`6790274e7b`）の寄与は一部で、preview1 と同じ 1 KB に戻しても約 9,400 req/s 出る
 - Ractor ごとの objspace の生成・retire GC・absorb という構造は変わらない。プール化すると 4.1.0 でも約 1.9 倍（21,249 req/s）になる
+- **main Ractor が眠っていると、§3 の RSS の増加は 4.1.0 でも起きる**。上の表のマイクロベンチは main が動いている場合の値で、biryani のように main が眠ったままだと objspace が吸収されずにたまる（50,000 リクエストで約 660 MB、スループットは 4.0.5 を下回る）
+  → [orphan-objspace-main-blocked](orphan-objspace-main-blocked.md)
 
 ## 関連ページ
 
+- [orphan-objspace-main-blocked](orphan-objspace-main-blocked.md) — main Ractor が眠っているときの滞留
 - [scenarios/ruby-410-release](../scenarios/ruby-410-release.md) — 4.1.0 での計測
 - [scenarios/stream-ractor-pool](../scenarios/stream-ractor-pool.md) — プール化で回避した計測
 

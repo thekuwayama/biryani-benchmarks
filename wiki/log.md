@@ -4,6 +4,18 @@
 
 ---
 
+## [2026-12-27] finding | 4.1.0 の FlameGraph と rperf — main Ractor が眠っていると objspace がたまる
+
+- Ruby 4.1.0 + biryani v0.0.18、`-c25 -m50 -n50000` で perf（`-F 499`）と rperf を取り直した。対照として 4.0.5、4.1.0 のプール 8、4.1.0 で main Ractor を起こす条件も取った → `findings/profile-ruby-410.md`（新規）
+- CPU: futex 20.9%（4.0.5）→ 3.9%、GC 13.6% → 28.8%、page fault 1.9% → 9.9%。wall: `IO#read` 約 48% は変わらず、`IO#write` 14.8% → 2.9%。4.1.0 の rperf はタイマーのサンプルがほとんど取れず、CPU を使うメソッドの比率は当てにならない
+- **`-n10000` では 4.0.5 より速い 4.1.0 が、`-n50000` では遅いと分かった**（6,922 vs 9,159 req/s。RSS は 80,000 件で 1 GB）。原因は、終了した Ractor の objspace を吸収するジョブが main Ractor でしか走らず、依頼が main を起こさないこと。
+  main を 10 ms ごとに起こすと 15,178 req/s になる。gdb で数えた滞留は 50,101 個（起こした場合は 1,782 個）→ `findings/orphan-objspace-main-blocked.md`（新規）、`contributions/orphan-objspace-main-blocked.md`（新規、issue 候補）
+- biryani なしの再現スクリプト `load/repro_orphan_objspace_main_blocked.rb` を追加。計測スクリプトに `MAIN_WAKE`（main を起こす間隔）を、`profile_rperf.rb` に `N` を追加
+- **Q5 を訂正**: `thread_create_core` は SNT の補充ではなく、Ractor ごとのスタックの確保と初期化だった（`clone3` は 50,000 リクエストで 4.0.5 が 20 回、4.1.0 が 497〜985 回、CPU 0.3% 以下）。「~10%」は二重計上。→ SNT 補充の候補と Q6 をクローズ
+- 次のステップ: 吸収を main に限っている理由を調べ、しきい値を超えたら main を起こす変更を実験ビルドで試す
+
+---
+
 ## [2026-12-27] maintenance | Ruby 4.1.0 正式版・biryani v0.0.18 に更新
 
 - `.ruby-version` を 4.1.0-preview1 → **4.1.0**（`149c31e378`、2026-12-25）に、`raw/ruby-src` を v4.1.0 に更新した。Lima VM の ruby-build を更新してビルドした。`Gemfile.lock` の bundler は 4.1.0.beta3 → 4.1.4（4.1.0 の同梱版。4.0.5 にも入れた）
