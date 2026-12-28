@@ -75,11 +75,11 @@
 - [contributions/default-max-cpu-cpu-count](contributions/default-max-cpu-cpu-count.md) — **★ マージ済み（e98f95b4fd）**: `default_max_cpu=8` → 物理 CPU 数に変更（I/O +3.1%・CPU +5.5%）
 - [contributions/orphan-objspace-main-blocked](contributions/orphan-objspace-main-blocked.md) — **候補（issue）**: main Ractor がブロックしていると、終了した Ractor の objspace が吸収されずにたまり続ける（4.1.0 で再現、再現スクリプトあり）
 - [contributions/objspace-absorb-free-pages-tail](contributions/objspace-absorb-free-pages-tail.md) — **調査中**: `objspace_absorb` の free page 連結を O(N²) → O(src) に（コードは 4.1.0 にも残るが、遅さは再現しない。根拠の取り直しが必要）
-- [contributions/ractor-io-copy-regression](contributions/ractor-io-copy-regression.md) — **候補（issue）**: 4.1 で IO を Ractor にコピーで渡せなくなった（4.1.0 正式版でも同じで、NEWS に記載なし）
 
 ### クローズ済み
 
 - [contributions/snt-replenishment-overhead](contributions/snt-replenishment-overhead.md) — SNT 補充の `pthread_create` を削減 → 前提が誤り（SNT の生成は CPU の 0.3% 以下）
 - [contributions/snt-keep-seconds-enable](contributions/snt-keep-seconds-enable.md) — SNT タイムアウト終了時の nt クリーンアップ修正 + SNT_KEEP_SECONDS 有効化 → 上流で実装済み（`dce74ebf04` / `43793ca21a`）
 - [contributions/heap-prepare-pooled-page-global-gc](contributions/heap-prepare-pooled-page-global-gc.md) — `heap_prepare` の `rb_bug`（グローバル GC との重なり）→ 上流で修正済み（PR ruby/ruby#19734、`8bf6b129d3`、4.1.0）
+- [contributions/ractor-io-copy-regression](contributions/ractor-io-copy-regression.md) — 4.1 で IO を Ractor にコピーで渡せなくなった → 上流の仕様（`db143863e8` のテストで固定）。`move: true` で渡す
 - [contributions/cond-signal-vs-broadcast](contributions/cond-signal-vs-broadcast.md) — ~~broadcast → signal~~（前提誤り：Linux では broadcast は走らない）

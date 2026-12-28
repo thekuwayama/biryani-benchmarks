@@ -1,11 +1,18 @@
 ---
 date: 2026-10-11
-updated: 2026-12-27
+updated: 2026-12-28
 type: issue
-status: 候補
+status: クローズ
 ---
 
 # master で IO を Ractor にコピーで渡せなくなった（4.0.x では動く）
+
+> **2026-12-28 クローズ（上流の仕様）**: IO をコピーで渡せないのは、4.1.0 では意図された挙動と判断した。
+> - `db143863e8`（Bug #22804）は、dump フックの返り値に入った IO のコピーを `Ractor::Error` にし、それを確かめるテスト（[`test_copying_io_inside_hook_payload_raises`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/test/ruby/test_ractor.rb#L1679)）を追加した
+> - `doc/language/ractor.md` も `#clone` の説明をやめ、IO を「move できるもの」として挙げている（[L336](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/doc/language/ractor.md#L336)）
+> - 回避策は `move: true` で、biryani は `cac9ff9` で対応済み
+>
+> NEWS に非互換の記載がないことは変わらないが、4.1.0 はリリース済みで、これだけを issue にする価値は小さい。以下は当時の記述。
 
 > **2026-11-03 追記**: この挙動は **Ruby 4.1.0-preview1 にそのまま入った**（Lima VM で確認）。preview1 の NEWS にも記載がない。
 > biryani は main `cac9ff9` で IO を move で渡すように直したので、biryani への実害はなくなった。

@@ -1,6 +1,6 @@
 ---
 date: 2026-10-11
-updated: 2026-12-27
+updated: 2026-12-28
 tags: [finding]
 ---
 
@@ -16,6 +16,9 @@ Ractor に渡すと `Ractor::Error: can not copy TCPServer object.` になる。
 > **2026-12-27 追記**: **4.1.0 正式版でも同じ**（`Ractor::Error: can not copy TCPServer object.`、move は動く）。4.1.0 の NEWS にも、IO をコピーで渡せなくなったことは書かれていない。
 > `doc/language/ractor.md` は `01f1065061`（2026-12-12）で現在の挙動に合わせて書き直され、「`#clone` される」という説明はなくなった。コピーできないものの例は `Thread` だけで、IO は「move できるもの」として挙がっている。
 > 関連する変更として、`db143863e8`（Bug #22804、2026-12-23）で、dump フックが返す値の中に IO が入っている場合も `Ractor::Error` になった。IO をコピーしないことが前提の修正である。
+>
+> **2026-12-28 追記**: `db143863e8` は、IO のコピーが `Ractor::Error` になることを確かめるテスト（[`test_copying_io_inside_hook_payload_raises`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/test/ruby/test_ractor.rb#L1679)）も追加している。上流の仕様と判断し、issue 候補はクローズした。
+> 下の「原因」にある「テストもないため、意図的な変更か見落としかは分からない」は 2026-10-11 時点の記述。
 
 ## 詳細
 

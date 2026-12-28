@@ -1,6 +1,6 @@
 ---
 date: 2026-05-23
-updated: 2026-12-27
+updated: 2026-12-28
 tags: [status]
 ---
 
@@ -163,7 +163,7 @@ rperf は並行計測（重複あり）なので複数 Ractor の数値を合算
 | SNT 補充オーバーヘッド削減 | **クローズ**（前提が誤り） | `thread_create_core` は SNT の補充ではなかった。SNT の生成は CPU の 0.3% 以下 |
 | SNT タイムアウト時の nt 解放 + `SNT_KEEP_SECONDS` 有効化 | **クローズ**（上流で実装済み: `dce74ebf04` / `43793ca21a`） | — |
 | `objspace_absorb` の free page 連結を O(N²) → O(src) に | 調査中（根拠の取り直しが必要） | コードは 4.1.0 にも残るが、遅さは 4.1.0 では再現しない（逐次生成 20,000 個: 4.13 s → 1.38 s、join しない場合も線形） |
-| 4.1 で IO を Ractor にコピーで渡せない | **候補（issue）** | 4.0.x では `#clone` で動いた。4.1.0 正式版でも同じで、NEWS に記載なし |
+| 4.1 で IO を Ractor にコピーで渡せない | **クローズ**（上流の仕様） | `db143863e8` がコピー時の `Ractor::Error` をテストで固定。`move: true` で渡す |
 | `heap_prepare` の `rb_bug`（グローバル GC と重なって major GC が minor GC になる） | **クローズ**（上流で修正済み: PR ruby/ruby#19734、`8bf6b129d3`） | 4.1.0 で `rake load` 30 回中 0 回 |
 | broadcast → signal | **クローズ** | Linux では broadcast は走らない |
 

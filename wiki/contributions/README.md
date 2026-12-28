@@ -1,6 +1,6 @@
 ---
 date: 2026-05-17
-updated: 2026-12-27
+updated: 2026-12-28
 tags: [contribution]
 ---
 
@@ -27,9 +27,8 @@ tags: [contribution]
 | 候補 | 状態 |
 |------|------|
 | main Ractor がブロックしていると、終了した Ractor の objspace が吸収されずにたまり続ける | 候補（issue）。4.1.0 で再現、再現スクリプトあり |
-| 4.1 で IO を Ractor にコピーで渡せない（NEWS に記載なし） | 候補（issue）。4.1.0 正式版でも同じ |
 
-詳細: [contributions/orphan-objspace-main-blocked](orphan-objspace-main-blocked.md), [contributions/ractor-io-copy-regression](ractor-io-copy-regression.md)
+詳細: [contributions/orphan-objspace-main-blocked](orphan-objspace-main-blocked.md)
 
 ## 調査中
 
@@ -47,5 +46,6 @@ tags: [contribution]
 | broadcast → signal | Linux では `pthread_cond_broadcast` は走らない（Win32 のみ） |
 | SNT タイムアウト時の nt 解放 + `SNT_KEEP_SECONDS` 有効化 | 上流で ko1 が実装済み（`dce74ebf04` nt 解放、`43793ca21a` SNT retire、`1da2eea37c` `SNT_KEEP_SECONDS` 削除） |
 | グローバル GC の取り合いに負けると major GC が minor GC になり、`heap_prepare` が `rb_bug` で落ちる | 上流で修正済み（PR ruby/ruby#19734、`8bf6b129d3`。4.1.0 に入り、`rake load` 30 回で再現せず） |
+| 4.1 で IO を Ractor にコピーで渡せない | 上流の仕様（`db143863e8` がコピー時の `Ractor::Error` をテストで固定）。`move: true` で渡す |
 
-詳細: [contributions/snt-replenishment-overhead](snt-replenishment-overhead.md), [contributions/cond-signal-vs-broadcast](cond-signal-vs-broadcast.md), [contributions/snt-keep-seconds-enable](snt-keep-seconds-enable.md), [contributions/heap-prepare-pooled-page-global-gc](heap-prepare-pooled-page-global-gc.md)
+詳細: [contributions/snt-replenishment-overhead](snt-replenishment-overhead.md), [contributions/cond-signal-vs-broadcast](cond-signal-vs-broadcast.md), [contributions/snt-keep-seconds-enable](snt-keep-seconds-enable.md), [contributions/heap-prepare-pooled-page-global-gc](heap-prepare-pooled-page-global-gc.md), [contributions/ractor-io-copy-regression](ractor-io-copy-regression.md)

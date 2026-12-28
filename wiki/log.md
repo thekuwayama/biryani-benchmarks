@@ -4,6 +4,14 @@
 
 ---
 
+## [2026-12-28] maintenance | IO のコピー不可の issue 候補をクローズ
+
+- `contributions/ractor-io-copy-regression.md` をクローズした。`db143863e8`（Bug #22804）が IO のコピーで `Ractor::Error` になることをテストで固定しており、ドキュメントも IO を「move できるもの」としているため、上流の仕様と判断した
+- NEWS に非互換の記載がない点は残るが、4.1.0 はリリース済みで、単独で issue にする価値は小さい
+- 残る issue 候補は `contributions/orphan-objspace-main-blocked.md`
+
+---
+
 ## [2026-12-27] finding | 4.1.0 の FlameGraph と rperf — main Ractor が眠っていると objspace がたまる
 
 - Ruby 4.1.0 + biryani v0.0.18、`-c25 -m50 -n50000` で perf（`-F 499`）と rperf を取り直した。対照として 4.0.5、4.1.0 のプール 8、4.1.0 で main Ractor を起こす条件も取った → `findings/profile-ruby-410.md`（新規）
