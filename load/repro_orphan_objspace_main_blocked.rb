@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# main Ractor がブロックしている間、join されずに終わった Ractor の objspace が吸収されずにたまり続け、
+# main Ractor がブロックしている間、Ractor#value を呼ばれずに終わった Ractor の objspace が吸収されずにたまり続け、
 # Ractor の生成がだんだん遅くなることを示す再現スクリプト
 #
 #   - maker: Ractor を 1 つ作っては終了を待ち（join はしない）、参照を捨てる。COUNT 個まで繰り返す
