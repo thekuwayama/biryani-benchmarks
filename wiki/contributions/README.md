@@ -47,5 +47,6 @@ tags: [contribution]
 | SNT タイムアウト時の nt 解放 + `SNT_KEEP_SECONDS` 有効化 | 上流で ko1 が実装済み（`dce74ebf04` nt 解放、`43793ca21a` SNT retire、`1da2eea37c` `SNT_KEEP_SECONDS` 削除） |
 | グローバル GC の取り合いに負けると major GC が minor GC になり、`heap_prepare` が `rb_bug` で落ちる | 上流で修正済み（PR ruby/ruby#19734、`8bf6b129d3`。4.1.0 に入り、`rake load` 30 回で再現せず） |
 | 4.1 で IO を Ractor にコピーで渡せない | 上流の仕様（`db143863e8` がコピー時の `Ractor::Error` をテストで固定）。`move: true` で渡す |
+| 終了した Ractor が借りていたページを `free_pages` に戻す（4.0 系のみ） | 提案しない。4.0 系の Ractor は実験的機能で、4.1 以降は該当のコードがない |
 
-詳細: [contributions/snt-replenishment-overhead](snt-replenishment-overhead.md), [contributions/cond-signal-vs-broadcast](cond-signal-vs-broadcast.md), [contributions/snt-keep-seconds-enable](snt-keep-seconds-enable.md), [contributions/heap-prepare-pooled-page-global-gc](heap-prepare-pooled-page-global-gc.md), [contributions/ractor-io-copy-regression](ractor-io-copy-regression.md)
+詳細: [contributions/snt-replenishment-overhead](snt-replenishment-overhead.md), [contributions/cond-signal-vs-broadcast](cond-signal-vs-broadcast.md), [contributions/snt-keep-seconds-enable](snt-keep-seconds-enable.md), [contributions/heap-prepare-pooled-page-global-gc](heap-prepare-pooled-page-global-gc.md), [contributions/ractor-io-copy-regression](ractor-io-copy-regression.md), [contributions/ractor-cache-free-page-relink](ractor-cache-free-page-relink.md)

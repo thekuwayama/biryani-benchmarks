@@ -208,7 +208,11 @@ biryani はストリームごとに Stream Ractor を生成して使い捨てる
 
 関連: [internals/upstream-scheduler-changes-2026](../internals/upstream-scheduler-changes-2026.md), [internals/ractor-local-gc-status](../internals/ractor-local-gc-status.md)
 
-### Q9: 4.0.5 でも、Ractor の使い捨てはなぜこれほど重いのか（→ 未着手）
+### Q9: 4.0.5 でも、Ractor の使い捨てはなぜこれほど重いのか（→ 解決）
+
+**回答**（2026-12-28）: 終了した Ractor が借りていたヒープページが `free_pages` に戻らず、約 10 個ごとに `newobj` の minor GC が走るため。futex の多くは、GC が全 Ractor を止めるバリアから来ていた。
+ページを戻す修正で、プールなしの biryani は 10,260 → 16,634 req/s になった。4.1.0 では該当のコードがなくなり、起きない。
+詳細: [findings/ractor-exit-free-page-leak](../findings/ractor-exit-free-page-leak.md)、修正の差分（上流には提案しない）: [contributions/ractor-cache-free-page-relink](../contributions/ractor-cache-free-page-relink.md)。以下は当時の記述。
 
 Stream Ractor をプール化すると、**4.0.5 でもスループットが約 2.4 倍**になった（[scenarios/stream-ractor-pool](../scenarios/stream-ractor-pool.md)）。
 減ったのは futex（17.2% → 6.5%）と GC（19.3% → 10.6%）で、`thread_create_core` は 3.0% にすぎなかった。

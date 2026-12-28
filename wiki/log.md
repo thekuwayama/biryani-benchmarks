@@ -4,6 +4,17 @@
 
 ---
 
+## [2026-12-28] finding | Q9 解決 — 4.0.5 では終了した Ractor のページが空きリストに戻らない
+
+- 4.0.5 の GC は、Ractor 10 個ごとに 1 回の `newobj` の minor GC だった。`gc_ractor_newobj_cache_clear` がページを `free_pages` に戻さないため、終了した Ractor が借りていたページは次の GC まで使えない → `findings/ractor-exit-free-page-leak.md`（新規）
+- futex の多くは、GC が張るバリアへの参加から来ていた（`perf --call-graph fp` で呼び出し元を特定。これまでの dwarf ではスタックが切れていた）
+- ページを戻す修正で、biryani `-c25 -m50 -n30000` は 10,260 → 16,634 req/s（4 回平均）。プール 8 では変わらない。4.1.0 には該当のコードがない → `contributions/ractor-cache-free-page-relink.md`（新規）
+- 再現スクリプト `load/repro_ractor_free_page_leak.rb` を追加
+- 修正は上流に提案しない。4.0 系の Ractor は実験的機能で、4.1 以降は該当のコードがないため、候補はクローズとした
+- 次のステップ: `contributions/orphan-objspace-main-blocked.md` に戻り、objspace の吸収を main Ractor に限っている理由を調べる
+
+---
+
 ## [2026-12-28] maintenance | IO のコピー不可の issue 候補をクローズ
 
 - `contributions/ractor-io-copy-regression.md` をクローズした。`db143863e8`（Bug #22804）が IO のコピーで `Ractor::Error` になることをテストで固定しており、ドキュメントも IO を「move できるもの」としているため、上流の仕様と判断した

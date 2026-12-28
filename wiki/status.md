@@ -147,7 +147,7 @@ rperf は並行計測（重複あり）なので複数 Ractor の数値を合算
 | Q6 | dedicated SNT のコストを下げられるか | **クローズ**（SNT の生成は CPU の 0.3% 以下で、下げる必要がない） |
 | Q7 | biryani ノンブロッキング化の実測 | 未着手 |
 | Q8 | per-Ractor GC 下で、使い捨て Ractor の回収は STW を誘発するか | **解決**（STW より Ractor ごとの固定コストが問題だった。4.1.0 で改善したが、main Ractor が眠っていると objspace がたまる） |
-| Q9 | 4.0.5 でも Ractor の使い捨てはなぜ重いのか | 未着手 |
+| Q9 | 4.0.5 でも Ractor の使い捨てはなぜ重いのか | **解決**（終了した Ractor のページが空きリストに戻らず、GC とバリアが増える。修正で +62%。4.1.0 では起きない → [findings/ractor-exit-free-page-leak](findings/ractor-exit-free-page-leak.md)） |
 | Q10 | 4.1.0-preview1 の `[BUG] cannot create a new page after major GC` の経路 | **解決**（グローバル GC と重なって major GC が minor GC になり、1 ページのヒープの唯一のページが pool に残る。4.1.0 で修正済み） |
 
 詳細: [questions/README](questions/README.md)
@@ -160,6 +160,7 @@ rperf は並行計測（重複あり）なので複数 Ractor の数値を合算
 |------|------|------|
 | `default_max_cpu` を物理 CPU 数に | **マージ済み（e98f95b4fd）** | RUBY_MAX_CPU=4 で +3%（I/O）・+5.5%（CPU）、ko1 の TODO コメント |
 | **main Ractor がブロックしていると objspace がたまり続ける** | **候補（issue）** | biryani `-n50000` で 6,922 → 15,178 req/s（main を起こした場合）。biryani なしの再現スクリプトあり |
+| 終了した Ractor が借りていたページを `free_pages` に戻す（4.0 系のみ） | **クローズ**（提案しない） | 4.0 系の Ractor は実験的機能で、4.1 以降は該当のコードがない |
 | SNT 補充オーバーヘッド削減 | **クローズ**（前提が誤り） | `thread_create_core` は SNT の補充ではなかった。SNT の生成は CPU の 0.3% 以下 |
 | SNT タイムアウト時の nt 解放 + `SNT_KEEP_SECONDS` 有効化 | **クローズ**（上流で実装済み: `dce74ebf04` / `43793ca21a`） | — |
 | `objspace_absorb` の free page 連結を O(N²) → O(src) に | 調査中（根拠の取り直しが必要） | コードは 4.1.0 にも残るが、遅さは 4.1.0 では再現しない（逐次生成 20,000 個: 4.13 s → 1.38 s、join しない場合も線形） |

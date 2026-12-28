@@ -42,6 +42,7 @@
 - [findings/ractor-pool-feasibility](findings/ractor-pool-feasibility.md) — **Q3 解答**: Ractor プールは実装可能。当初は効果が限定的と予想したが、2026-10-11 の実測で 4.0.5 でも約 2.4 倍になり訂正
 - [findings/per-ractor-gc-ractor-churn-cost](findings/per-ractor-gc-ractor-churn-cost.md) — **Q8**: master の per-Ractor GC では Ractor ごとに objspace 生成・retire GC・absorb が走る。`objspace_absorb` に O(N²) の末尾探索。4.1.0 正式版では大きく改善した（main Ractor が動いている場合）
 - [findings/gc-cannot-create-page-after-major-gc](findings/gc-cannot-create-page-after-major-gc.md) — **Q10 解答**: 4.1.0-preview1 で biryani（`-c50 -m100`）が `[BUG] cannot create a new page after major GC` で落ちる。1 ページのヒープの唯一のページが pool に残ったまま、`heap_prepare` が頼る major GC がグローバル GC との重なりで minor GC になるのが原因。PR ruby/ruby#19734 がマージされ、4.1.0 で直った
+- [findings/ractor-exit-free-page-leak](findings/ractor-exit-free-page-leak.md) — **Q9 解答**: 4.0.5 では終了した Ractor のページが `free_pages` に戻らず、10 個ごとに GC が走る。修正すると biryani は +62%（4.1.0 では起きない）
 - [findings/ractor-io-copy-regression](findings/ractor-io-copy-regression.md) — 4.1（正式版を含む）では IO を Ractor にコピーで渡せない（4.0.x は `#clone` で動いた）。biryani 0.0.15 が動かない（main `cac9ff9` で move に変更済み）
 - [findings/snt-keep-seconds-disabled](findings/snt-keep-seconds-disabled.md) — `SNT_KEEP_SECONDS = 0` により SNT プールが実行時に縮小しない（`e98f95b4fd` 時点。上流で削除済み、retire に置き換え）
 
@@ -66,7 +67,7 @@
 
 ## 未解決の疑問
 
-- [questions/README](questions/README.md) — Q1〜Q10（Q1・Q2・Q3・Q4・Q5 解決済み。Q5 は 2026-12-27 に訂正。Q6: クローズ — SNT の生成は CPU の 0.3% 以下。Q7: 未着手 — biryani ノンブロッキング化の実測。Q8: 解決 — per-Ractor GC の Ractor ごとの固定コスト。4.1.0 で改善したが、main Ractor が眠っていると objspace がたまる。Q9: 未着手 — 4.0.5 でも Ractor の使い捨てが重い理由。Q10: 解決 — 4.1.0-preview1 の GC ページ確保の `rb_bug` は、グローバル GC との重なりで major GC が minor GC になるため。4.1.0 で修正済み）
+- [questions/README](questions/README.md) — Q1〜Q10（Q1・Q2・Q3・Q4・Q5 解決済み。Q5 は 2026-12-27 に訂正。Q6: クローズ — SNT の生成は CPU の 0.3% 以下。Q7: 未着手 — biryani ノンブロッキング化の実測。Q8: 解決 — per-Ractor GC の Ractor ごとの固定コスト。4.1.0 で改善したが、main Ractor が眠っていると objspace がたまる。Q9: 解決 — 4.0.5 では終了した Ractor のページが空きリストに戻らず、GC とバリアが増える。Q10: 解決 — 4.1.0-preview1 の GC ページ確保の `rb_bug` は、グローバル GC との重なりで major GC が minor GC になるため。4.1.0 で修正済み）
 
 ---
 
@@ -82,4 +83,5 @@
 - [contributions/snt-keep-seconds-enable](contributions/snt-keep-seconds-enable.md) — SNT タイムアウト終了時の nt クリーンアップ修正 + SNT_KEEP_SECONDS 有効化 → 上流で実装済み（`dce74ebf04` / `43793ca21a`）
 - [contributions/heap-prepare-pooled-page-global-gc](contributions/heap-prepare-pooled-page-global-gc.md) — `heap_prepare` の `rb_bug`（グローバル GC との重なり）→ 上流で修正済み（PR ruby/ruby#19734、`8bf6b129d3`、4.1.0）
 - [contributions/ractor-io-copy-regression](contributions/ractor-io-copy-regression.md) — 4.1 で IO を Ractor にコピーで渡せなくなった → 上流の仕様（`db143863e8` のテストで固定）。`move: true` で渡す
+- [contributions/ractor-cache-free-page-relink](contributions/ractor-cache-free-page-relink.md) — 終了した Ractor が借りていたページを `free_pages` に戻す → 提案しない（4.0 系の Ractor は実験的機能で、4.1 以降は該当のコードがない）
 - [contributions/cond-signal-vs-broadcast](contributions/cond-signal-vs-broadcast.md) — ~~broadcast → signal~~（前提誤り：Linux では broadcast は走らない）
