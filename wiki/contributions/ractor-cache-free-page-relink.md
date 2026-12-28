@@ -17,7 +17,7 @@ status: クローズ
 Ractor が終了すると、確保用に借りていたページの残りスロットは `page->freelist` に戻るが、ページは `heap->free_pages` に戻らない。
 次の GC まで使えないので、Ractor を使い捨てると約 10 個ごとに minor GC が走り、そのたびに全 Ractor が止まる。
 
-提案: `rb_gc_impl_ractor_cache_free` で、空きスロットが残っているページを `free_pages` に戻す。
+試した修正: `rb_gc_impl_ractor_cache_free` で、空きスロットが残っているページを `free_pages` に戻す。
 
 ```c
 struct heap_page *pages[HEAP_COUNT];
@@ -58,14 +58,13 @@ for (size_t i = 0; i < HEAP_COUNT; i++) {
 
 ## 懸念点
 
-- **受け入れられるかが最大の不確定要素**。安定版ブランチは master の修正の backport が基本で、master にないコードの性能改善が入るかは分からない。まず bugs.ruby-lang.org で、4.0 系だけの問題として相談するのがよい
+- **受け入れられるかが最大の不確定要素**。安定版ブランチは master の修正の backport が基本で、master にないコードの性能改善が入るかは分からない
 - incremental marking や lazy sweep の途中でページを戻しても安全かは、テストで問題が出なかっただけで、コード上の確認は済んでいない
 - 空きスロットを数えるために freelist をたどる。終了のたびに最大でヒープの数 × 1 ページ分かかる
 - 再発を防ぐテスト（Ractor を多数作っても GC の回数が増えないこと）が要る
 
 ## 次のステップ
 
-1. sweep / marking の途中で Ractor が終了する場合の安全性を、コードで確かめる
-2. 既報を確かめる。2026-12-28 に ruby/ruby の PR と Web を検索した範囲では見つからなかった。[Bug #18014](https://bugs.ruby-lang.org/issues/18014) は、終了した Ractor の freelist 自体が失われる問題で、修正済み。今回はその残りに当たる
-3. `ruby_4_0` の先頭で再現と `make test-all` を確かめる
-4. 人間が内容を理解したうえで、報告を判断する（この wiki からは提出しない）
+なし（クローズ）。sweep / marking の途中でページを戻しても安全かと、`ruby_4_0` の先頭での `make test-all` は、確かめないまま終えた。
+
+既報は、2026-12-28 に ruby/ruby の PR と Web を検索した範囲では見つからなかった。[Bug #18014](https://bugs.ruby-lang.org/issues/18014)（修正済み）は、終了した Ractor の freelist 自体が失われる問題で、今回とは別である。
