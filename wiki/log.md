@@ -4,6 +4,14 @@
 
 ---
 
+## [2026-12-28] finding | 孤児 objspace がたまることを、最小再現で直接確かめる
+
+- これまで内部の件数は biryani でしか数えておらず、手順も残していなかった。biryani なしの最小版で、gdb（件数）と bpftrace（ジョブの実行）を取り直した。main が待ったままだと 50,000 個中 49,612 個が吸収待ちで、依頼 49,621 回に対してジョブの実行は join が戻った後の 1 回だけ。main を起こすと吸収待ちは 0
+- `findings/orphan-objspace-main-blocked.md` を、課題（図）→ 証拠（グラフ・測り方）→ 原因の順に組み替えた
+- master の先頭 `a95e14bac8` でも再現した
+
+---
+
 ## [2026-12-28] finding | Q9 解決 — 4.0.5 では終了した Ractor のページが空きリストに戻らない
 
 - 4.0.5 の GC は、Ractor 10 個ごとに 1 回の `newobj` の minor GC だった。`gc_ractor_newobj_cache_clear` がページを `free_pages` に戻さないため、終了した Ractor が借りていたページは次の GC まで使えない → `findings/ractor-exit-free-page-leak.md`（新規）
