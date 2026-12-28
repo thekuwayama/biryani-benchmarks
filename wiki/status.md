@@ -159,7 +159,7 @@ rperf は並行計測（重複あり）なので複数 Ractor の数値を合算
 | 候補 | 状態 | 根拠 |
 |------|------|------|
 | `default_max_cpu` を物理 CPU 数に | **マージ済み（e98f95b4fd）** | RUBY_MAX_CPU=4 で +3%（I/O）・+5.5%（CPU）、ko1 の TODO コメント |
-| **main Ractor がブロックしていると objspace がたまり続ける** | **候補（issue）** | biryani `-n50000` で 6,922 → 15,178 req/s（main を起こした場合）。biryani なしの再現スクリプトあり |
+| **main Ractor がブロックしていると objspace がたまり続ける** | **提出済み（issue、[Bug #22839](https://bugs.ruby-lang.org/issues/22839)）** | biryani `-n50000` で 6,922 → 15,178 req/s（main を起こした場合）。biryani なしの再現スクリプトあり。直し方 2 案の実験でも約 15,900 req/s |
 | 終了した Ractor が借りていたページを `free_pages` に戻す（4.0 系のみ） | **クローズ**（提案しない） | 4.0 系の Ractor は実験的機能で、4.1 以降は該当のコードがない |
 | SNT 補充オーバーヘッド削減 | **クローズ**（前提が誤り） | `thread_create_core` は SNT の補充ではなかった。SNT の生成は CPU の 0.3% 以下 |
 | SNT タイムアウト時の nt 解放 + `SNT_KEEP_SECONDS` 有効化 | **クローズ**（上流で実装済み: `dce74ebf04` / `43793ca21a`） | — |

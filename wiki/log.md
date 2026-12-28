@@ -4,11 +4,28 @@
 
 ---
 
+## [2026-12-28] contribution | 孤児 objspace の問題を上流に報告
+
+- [Bug #22839](https://bugs.ruby-lang.org/issues/22839) として報告された（提出は人間が行った）
+- 報告の準備で、`Ractor#join` では直らず `Ractor#value` でだけ避けられることが分かった。finding と contribution の「join されずに終わった」という記述を直した
+- biryani の README と同じ、main が `accept` で待つ構成でも起きることを確かめた（50,000 リクエストで 50,050 個、RSS 671 MB）
+- 次のステップ: 返信を待つ
+
+---
+
 ## [2026-12-28] finding | 孤児 objspace がたまることを、最小再現で直接確かめる
 
 - これまで内部の件数は biryani でしか数えておらず、手順も残していなかった。biryani なしの最小版で、gdb（件数）と bpftrace（ジョブの実行）を取り直した。main が待ったままだと 50,000 個中 49,612 個が吸収待ちで、依頼 49,621 回に対してジョブの実行は join が戻った後の 1 回だけ。main を起こすと吸収待ちは 0
 - `findings/orphan-objspace-main-blocked.md` を、課題（図）→ 証拠（グラフ・測り方）→ 原因の順に組み替えた
 - master の先頭 `a95e14bac8` でも再現した
+
+---
+
+## [2026-12-28] contribution | 孤児 objspace の直し方を 2 案試す
+
+- 吸収を main に限っている理由を調べた。ヒープの統合は main に依存せず（`Ractor#value` はどの Ractor でも吸収する）、依存しているのは pin の引き継ぎと「main は必ず生きている」ことだけ。`zombie_objspaces` のコメントは「多くても数十エントリ」と想定していた（実測 50,101）
+- v4.1.0 の実験ビルドで、main を起こす案（wake）と、見つけた Ractor が吸収する案（driver）を比べた。biryani `-n50000` は 7,368 → 15,957 / 15,922 req/s、RSS は 658 → 142 / 153 MB。400,000 個でも RSS は頭打ち → `contributions/orphan-objspace-main-blocked.md`
+- 次のステップ: master の先頭のビルドで再現を確かめ、報告するかどうかを人間が判断する
 
 ---
 

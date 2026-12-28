@@ -6,9 +6,10 @@ tags: [finding]
 
 # main Ractor が眠っていると、終了した Ractor の objspace がたまり続ける（4.1.0）
 
-Ruby 4.1.0 では、join されずに終わった Ractor の objspace を main Ractor が吸収する。その依頼は main Ractor を起こさないので、main が `sleep` などでブロックしていると吸収が進まず、objspace がたまり続ける。
+Ruby 4.1.0 では、`Ractor#value` で値を受け取られずに終わった Ractor の objspace を main Ractor が吸収する（`Ractor#join` は終了を待つだけで、吸収しない）。その依頼は main Ractor を起こさないので、main が `sleep` などでブロックしていると吸収が進まず、objspace がたまり続ける。
 biryani（main は眠ったまま）では、リクエスト数に比例して RSS が増え、スループットが落ちる。80,000 リクエストでは RSS が 1 GB になり、スループットは 4.0.5 の約 58% まで下がった。
 main Ractor を 10 ms ごとに起こすだけで、50,000 リクエストのスループットは 6,922 → 15,178 req/s（約 2.2 倍）になる。Q8 に「残る問い」として書いていた仮説を裏付ける結果である。
+上流には [Bug #22839](https://bugs.ruby-lang.org/issues/22839) として報告した（2026-12-28）。
 
 ## 詳細
 
@@ -127,7 +128,7 @@ sequenceDiagram
 2. 依頼に使う [`rb_postponed_job_trigger_for_ractor`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/vm_trace.c#L1968-L1986) は、割り込みフラグを立てるだけで相手を起こさない。コメントにも「Delivery is lazy: the target is not unblocked」とある
 3. main がブロックから戻らない限りジョブは走らない。吸収ジョブは main でしか走らないので、ほかの Ractor が代わりに片付けることもない
 
-[Feature #22227](https://bugs.ruby-lang.org/issues/22227) の設計の説明にも、join されずに回収された Ractor の objspace は「main の次の safepoint で」main に統合すると書かれている（回収に気づくのが sweep の途中なので、postponed job にしている）。
+[Feature #22227](https://bugs.ruby-lang.org/issues/22227) の設計の説明にも、join されずに（`value` を呼ばれずに）回収された Ractor の objspace は「main の次の safepoint で」main に統合すると書かれている（回収に気づくのが sweep の途中なので、postponed job にしている）。
 main が長く safepoint に来ない場合については触れていない（§2.5）。
 
 ### CPU への影響
@@ -182,6 +183,34 @@ main Ractor を 10 ms ごとに起こした場合との比較（3 回平均、�
 - 4.1.0-preview1 でも起きる。20,000 個で blocked が 1,548 MB、awake が 579 MB
 - `GC.stat(process: true)` のグローバル GC の回数は blocked 67 回、awake 16 回。GC の合計時間は 1.73 s と 0.50 s（各 2 回、ほぼ同じ値）
 
+### `join` では直らず、`value` なら避けられる（2026-12-28）
+
+main は `Ractor#join` で待ったまま、作る側の後始末だけを変えた（4.1.0、Ractor 50,000 個、各 1 回）。
+
+| 作る側 | 最初の 10,000 個 | 最後の 10,000 個 | 50,000 個目の RSS |
+|---|---|---|---|
+| 何もしない | 0.47 s | 1.59 s | 590 MB |
+| `r.join` | 0.45 s | 1.61 s | 590 MB |
+| `r.value` | 0.26 s | 0.24 s | 26 MB |
+
+- 吸収するのは `value` だけで、呼んだ Ractor の objspace に入る（[`ractor_sync.c:1081`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/ractor_sync.c#L1081)）。ソースのコメントの "unjoined" は、`join` だけ呼んだ場合も含む
+- `value` は今の実装での回避策。結果が要らなくても、全 Ractor の参照を持ち続けて呼ぶ必要がある
+- 報告には、全 Ractor を `join` する再現コードを載せた。4.1.0 は 591 MB、master `a95e14bac8` は 587 MB。main Ractor に 10 ms ごとに起きるスレッドを足すと 105 MB と 116 MB。孤児は 50,000 個目で 49,560 個、スレッドを足すと 0 個
+
+main Ractor のどのスレッドが動いてもジョブは走る（[`rb_postponed_job_trigger_for_ractor`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/vm_trace.c#L1968-L1986) のコメント）。たまるのは、main Ractor の全スレッドがブロックしている間である。
+
+### biryani の README と同じ形のサーバー（2026-12-28）
+
+main Ractor が `accept` で待つだけの構成でも起きる（`-n50000 -c25 -m50`、2 回平均）。
+
+| | スループット | 最大 RSS | `zombie_objspaces` の件数 |
+|---|---|---|---|
+| 4.0.5 | 9,933 req/s | 88 MB | — |
+| 4.1.0 | 8,024 req/s | 671 MB | 50,050（2 回とも） |
+| 4.1.0、main Ractor に 10 ms ごとに起きるスレッドを追加 | 16,040 req/s | 160 MB | 460 / 1,607 |
+
+負荷の後に接続を 1 本足すと、`accept` から戻って吸収が走り、50,050 → 55 / 387 個に減った。
+
 ### 直し方の実験（2026-12-28）
 
 main を起こす案と、孤児を見つけた Ractor 自身が吸収する案を実験ビルドで試した。どちらでも滞留はなくなり、main が眠ったままの biryani（`-n50000`）は 7,368 → 約 15,900 req/s、最大 RSS は 658 → 約 150 MB になった。
@@ -191,8 +220,8 @@ main を起こす案と、孤児を見つけた Ractor 自身が吸収する案�
 
 次の 2 つがそろうと起きる。
 
-- 非 main の Ractor が Ractor を作り、`value` / `join` を呼ばずに捨てる
-- main Ractor が長くブロックしている（`sleep`、`Ractor#join`、`Thread#join`、`accept` など）
+- 非 main の Ractor が Ractor を作り、`value` を呼ばずに捨てる（`join` を呼んでも同じ）
+- main Ractor の全スレッドが長くブロックしている（`sleep`、`Ractor#join`、`Thread#join`、`accept` など）
 
 main Ractor でサーバーを起動して `sleep` する構成は、これに当たる。Stream Ractor をプール化すれば Ractor がほとんど終了しないので起きない。
 
@@ -200,11 +229,11 @@ main Ractor でサーバーを起動して `sleep` する構成は、これに�
 
 - 関連する報告は [Bug #22454](https://bugs.ruby-lang.org/issues/22454)（終了した Ractor のヒープがグローバル GC でしか回収されず、メモリが増え続ける）。`7a39a7a957` などで改善し、2026-12-23 にクローズされた。再現コードは main から `join` しているので、main がブロックする場合は含まれていない
 - master の先頭（`a95e14bac8`）でも再現した。最小版の 50,000 個で RSS 587 MB、main を起こすと 100 MB。`rb_gc_objspace_disown` は 4.1.0 と同じ
-- bugs.ruby-lang.org と ruby/ruby の PR を検索した範囲では、main がブロックする場合の報告は見つからなかった
+- bugs.ruby-lang.org と ruby/ruby の PR を検索した範囲では、main がブロックする場合の報告は見つからなかった。そのため [Bug #22839](https://bugs.ruby-lang.org/issues/22839) として報告した
 
 ## 関連ページ
 
 - [profile-ruby-410](profile-ruby-410.md) — このときの CPU / wall time の内訳
 - [per-ractor-gc-ractor-churn-cost](per-ractor-gc-ractor-churn-cost.md) — Ractor の使い捨てコスト（Q8）
-- [contributions/orphan-objspace-main-blocked](../contributions/orphan-objspace-main-blocked.md) — issue 候補
+- [contributions/orphan-objspace-main-blocked](../contributions/orphan-objspace-main-blocked.md) — 報告した issue（Bug #22839）と直し方の検討
 - [scenarios/ruby-410-release](../scenarios/ruby-410-release.md)

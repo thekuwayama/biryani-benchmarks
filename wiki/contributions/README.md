@@ -22,11 +22,11 @@ tags: [contribution]
 
 詳細: [contributions/default-max-cpu-cpu-count](default-max-cpu-cpu-count.md)
 
-## 候補
+## 提出済み
 
 | 候補 | 状態 |
 |------|------|
-| main Ractor がブロックしていると、終了した Ractor の objspace が吸収されずにたまり続ける | 候補（issue）。4.1.0 で再現、再現スクリプトあり |
+| main Ractor がブロックしていると、終了した Ractor の objspace が吸収されずにたまり続ける | 提出済み（issue、[Bug #22839](https://bugs.ruby-lang.org/issues/22839)）。4.1.0 と master で再現、再現スクリプトあり。直し方 2 案を実験済み（どちらも約 2.2 倍） |
 
 詳細: [contributions/orphan-objspace-main-blocked](orphan-objspace-main-blocked.md)
 

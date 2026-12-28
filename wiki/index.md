@@ -74,7 +74,7 @@
 ## コントリビュート候補
 
 - [contributions/default-max-cpu-cpu-count](contributions/default-max-cpu-cpu-count.md) — **★ マージ済み（e98f95b4fd）**: `default_max_cpu=8` → 物理 CPU 数に変更（I/O +3.1%・CPU +5.5%）
-- [contributions/orphan-objspace-main-blocked](contributions/orphan-objspace-main-blocked.md) — **候補（issue）**: main Ractor がブロックしていると、終了した Ractor の objspace が吸収されずにたまり続ける（4.1.0 で再現、再現スクリプトあり）
+- [contributions/orphan-objspace-main-blocked](contributions/orphan-objspace-main-blocked.md) — **提出済み（issue、[Bug #22839](https://bugs.ruby-lang.org/issues/22839)）**: main Ractor がブロックしていると、終了した Ractor の objspace が吸収されずにたまり続ける（4.1.0 で再現、再現スクリプトあり。直し方 2 案を実験し、どちらも約 2.2 倍）
 - [contributions/objspace-absorb-free-pages-tail](contributions/objspace-absorb-free-pages-tail.md) — **調査中**: `objspace_absorb` の free page 連結を O(N²) → O(src) に（コードは 4.1.0 にも残るが、遅さは再現しない。根拠の取り直しが必要）
 
 ### クローズ済み
