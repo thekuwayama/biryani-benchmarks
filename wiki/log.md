@@ -4,6 +4,15 @@
 
 ---
 
+## [2026-12-29] finding | biryani に TCP_NODELAY の設定がなく、`-m1` で約 40 ms 待つ
+
+- HEADERS と DATA を別々に `write` するため、DATA が Nagle アルゴリズムと遅延 ACK で約 40 ms 止まる。tcpdump で確かめた → `findings/tcp-nodelay-delayed-ack.md`（新規）
+- `TCP_NODELAY` を付けると、`-c25 -m1` は 563 → 6,143 req/s、`-c25 -m50` は 5,292 → 5,988 req/s
+- `scenarios/sweep-m-parameter.md` の `-m1` の説明（直列化ボトルネック）を訂正した
+- 次のステップ: biryani の `Server#run` で `TCP_NODELAY` を設定する
+
+---
+
 ## [2026-12-28] contribution | 孤児 objspace の問題を上流に報告
 
 - [Bug #22839](https://bugs.ruby-lang.org/issues/22839) として報告された（提出は人間が行った）

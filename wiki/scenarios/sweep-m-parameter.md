@@ -52,9 +52,11 @@ tags: [scenario]
 
 `-m` が大きくなるにつれて latency sd も比例して増大（3.89ms → 166.72ms）。GC ポーズや Ractor スケジューリングの不均一性が多数のストリームの中で増幅されている。
 
-### `-m1` の特殊性（直列化ボトルネック）
+### `-m1` の特殊性（遅延 ACK 待ち）
 
-`-m1` では 50 接続 × 1 ストリームしか同時処理できず、リクエストが直列に近い形で処理される。レイテンシは最小（43ms）だが、スループットは 1,140 req/s と最低。
+`-m1` のスループットは 1,140 req/s と最低。当初は直列化がボトルネックと考えたが、2026-12-29 に訂正した。
+biryani に `TCP_NODELAY` の設定がなく、レスポンスごとに遅延 ACK を約 40 ms 待つことでほぼ説明できる（50 接続 ÷ 43.52 ms ≒ 1,149 req/s）
+→ [findings/tcp-nodelay-delayed-ack](../findings/tcp-nodelay-delayed-ack.md)
 
 ## 実用上の考察
 
@@ -66,6 +68,7 @@ tags: [scenario]
 
 - [scenarios/baseline-default](baseline-default.md)
 - [findings/latency-stream-multiplexing](../findings/latency-stream-multiplexing.md)
+- [findings/tcp-nodelay-delayed-ack](../findings/tcp-nodelay-delayed-ack.md)
 - [internals/biryani-ractor-architecture](../internals/biryani-ractor-architecture.md)
 - [internals/ractor-port-implementation](../internals/ractor-port-implementation.md)
 - [status](../status.md)

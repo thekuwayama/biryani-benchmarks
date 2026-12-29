@@ -2,7 +2,7 @@
 
 **ゴール**: ruby/ruby の Ractor にパフォーマンス関連のコントリビュートをする。
 
-最終更新: 2026-12-27（4.1.0 で FlameGraph と rperf を取り直した。main Ractor が眠っていると終了した Ractor の objspace がたまり、リクエストが増えるほど遅くなると分かった。`thread_create_core` の解釈も訂正した）
+最終更新: 2026-12-29（biryani に `TCP_NODELAY` の設定がなく、`-m1` で毎回約 40 ms 待つと分かった）
 
 ---
 
@@ -30,6 +30,7 @@
 
 ## 発見・観察
 
+- [findings/tcp-nodelay-delayed-ack](findings/tcp-nodelay-delayed-ack.md) — **biryani に `TCP_NODELAY` の設定がない**: Nagle アルゴリズムと遅延 ACK で、`-m1` は毎回約 40 ms 待つ。設定すると `-c25 -m1` は 563 → 6,143 req/s、`-m50` は +13%
 - [findings/profile-ruby-410](findings/profile-ruby-410.md) — **4.1.0 の CPU / wall time**: futex 20.9% → 3.9%、GC 13.6% → 28.8%。`thread_create_core` は SNT の補充ではなく、Ractor ごとのスタック確保だった（Q5 の訂正）
 - [findings/orphan-objspace-main-blocked](findings/orphan-objspace-main-blocked.md) — **4.1.0 で main Ractor が眠っていると、終了した Ractor の objspace がたまり続ける**。`-n50000` で 6,922 req/s、main を起こすと 15,178 req/s
 - [findings/latency-stream-multiplexing](findings/latency-stream-multiplexing.md) — 高レイテンシはストリーム多重化によるキューイング遅延が主因という仮説
