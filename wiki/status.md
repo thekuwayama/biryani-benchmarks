@@ -1,6 +1,6 @@
 ---
 date: 2026-05-23
-updated: 2026-12-28
+updated: 2026-12-31
 tags: [status]
 ---
 
@@ -12,7 +12,7 @@ tags: [status]
 
 ## アーキテクチャ
 
-biryani は接続ごとに 2 Ractors（Connection + recv_loop）＋ストリームごとに 1 Ractor（Stream）を生成する。プールなし・使い捨て設計。`-c25 -m50` で最大 1,300 Ractors。
+biryani は接続ごとに 2 Ractors（Connection + recv_loop）＋ストリームごとに 1 Ractor（Stream）を生成する。既定ではプールなし・使い捨て（v0.0.19 からは `stream_workers` / `max_connections` でプールにできる）。`-c25 -m50` で最大 1,300 Ractors。
 
 ```
 h2load クライアント
@@ -25,7 +25,7 @@ Connection Ractor（接続ごと）
         Stream Ractor（ストリームごと）— proc.call → @port に [:response, res, stream_id] を送信
 ```
 
-biryani v0.0.14 以降の構成（`raw/biryani` は v0.0.18 `0a94fcc`。v0.0.15 以降に、IO を move で渡す変更、recv_loop の lingering close、peer が切断したら Connection を終える修正などが入り、v0.0.17 で Stream Ractor をリクエストの完成時に作るようになった）。v0.0.12 までは `Ractor.select(@sock, @streams_ctx.tx)` で 2 つのポートを待っていた。
+biryani v0.0.14 以降の構成（`raw/biryani` は v0.0.19 `2f4d1ec`。v0.0.15 以降に、IO を move で渡す変更、recv_loop の lingering close、peer が切断したら Connection を終える修正などが入り、v0.0.17 で Stream Ractor をリクエストの完成時に作るようになった）。v0.0.12 までは `Ractor.select(@sock, @streams_ctx.tx)` で 2 つのポートを待っていた。
 
 詳細: [internals/biryani-ractor-architecture](internals/biryani-ractor-architecture.md)
 
@@ -47,6 +47,11 @@ biryani v0.0.14 以降の構成（`raw/biryani` は v0.0.18 `0a94fcc`。v0.0.15 
 | -c25 -m50 **4.1.0** + biryani 0.0.18 + **Stream プール 4**（シム） | — | **21,249**（プールなしの約 1.9 倍） |
 | -c25 -m50 4.0.5 + biryani 0.0.15 + **Stream プール 4**（シム） | — | **18,641**（プールなしの約 2.4 倍） |
 | -c25 -m50 **master** + biryani 0.0.15 + **Stream プール 4**（シム） | — | **20,754**（プールなしの約 7 倍、4.0.5 を上回る。最大 RSS 55 MB） |
+| -c25 -m50 4.1.0 + biryani **0.0.19**、`stream_workers: 4`（定常状態） | — | 41,355 |
+| 同 + **YJIT** | — | **52,423**（最高） |
+
+**2026-12-31: biryani v0.0.19 と YJIT**: `TCP_NODELAY` が設定され、プールが組み込みになった。上の表のシムの値（約 21,000）は、遅延 ACK で頭打ちになっていた値である。
+YJIT はプールありで約 27% 速くなるが、既定の構成では約 3% しか変わらない。`-n10000` の計測は YJIT の立ち上がりを含むので、YJIT の評価には使えない → [scenarios/biryani-0019-yjit](scenarios/biryani-0019-yjit.md)
 
 4コア環境での最適 Ractor 数は 1,000〜1,500 程度。オーバーサブスクリプションで急落する。
 

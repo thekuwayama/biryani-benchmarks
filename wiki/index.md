@@ -2,7 +2,7 @@
 
 **ゴール**: ruby/ruby の Ractor にパフォーマンス関連のコントリビュートをする。
 
-最終更新: 2026-12-29（biryani に `TCP_NODELAY` の設定がなく、`-m1` で毎回約 40 ms 待つと分かった）
+最終更新: 2026-12-31（biryani v0.0.19 を YJIT ありで計測した）
 
 ---
 
@@ -21,6 +21,7 @@
 - [scenarios/sweep-m-parameter](scenarios/sweep-m-parameter.md) — `-m` スイープ（1〜100）: ピーク m=50、6,183 req/s。レイテンシは m に線形比例
 - [scenarios/sweep-c-parameter](scenarios/sweep-c-parameter.md) — `-c` スイープ（10〜100、m=50 固定）: ピーク c=25、7,695 req/s（全体最高）
 - [scenarios/sweep-ruby-max-cpu](scenarios/sweep-ruby-max-cpu.md) — **RUBY_MAX_CPU スイープ（I/O バウンド）**: 全3回実施。Ruby 4.0.5 unset は 4.0.2 比 +4.3%（e98f95b4fd は 4.0.5 に未含なので PR の効果ではない）
+- [scenarios/biryani-0019-yjit](scenarios/biryani-0019-yjit.md) — **biryani v0.0.19 + YJIT**: `stream_workers: 4` の定常状態で 52,423 req/s（YJIT なしは 41,355）。既定の構成では YJIT の差は約 3%。`-n10000` では立ち上がりの分だけ YJIT が遅く見える
 - [scenarios/ruby-410-release](scenarios/ruby-410-release.md) — **Ruby 4.1.0 正式版**（biryani v0.0.18）: プールなし 10,992 req/s（4.0.5 比 +24%、preview1 の約 3.5 倍）、最大 RSS 約 190 MB。プール 4 で 21,249 req/s。ただし `-n50000` では 4.0.5 を下回る
 - [scenarios/ruby-master-vs-405](scenarios/ruby-master-vs-405.md) — **Ruby 4.0.5 vs master 17aeb89200**（biryani 0.0.15）: master は約 3,400 req/s（4.0.5 の約 43%）、最大 RSS 2.2 GB（約 20 倍）
 - [scenarios/stream-ractor-pool](scenarios/stream-ractor-pool.md) — **Stream Ractor のプール化**（シム）: 4.0.5 18,641 req/s（約 2.4 倍）、master 20,754 req/s（約 7 倍、4.0.5 を上回る）。最大 RSS 55 MB
@@ -30,7 +31,7 @@
 
 ## 発見・観察
 
-- [findings/tcp-nodelay-delayed-ack](findings/tcp-nodelay-delayed-ack.md) — **biryani に `TCP_NODELAY` の設定がない**: Nagle アルゴリズムと遅延 ACK で、`-m1` は毎回約 40 ms 待つ。設定すると `-c25 -m1` は 563 → 6,143 req/s、`-m50` は +13%
+- [findings/tcp-nodelay-delayed-ack](findings/tcp-nodelay-delayed-ack.md) — **biryani に `TCP_NODELAY` の設定がない**（v0.0.19 で解消）: Nagle アルゴリズムと遅延 ACK で、`-m1` は毎回約 40 ms 待つ。設定すると `-c25 -m1` は 563 → 6,143 req/s、`-m50` は +13%
 - [findings/profile-ruby-410](findings/profile-ruby-410.md) — **4.1.0 の CPU / wall time**: futex 20.9% → 3.9%、GC 13.6% → 28.8%。`thread_create_core` は SNT の補充ではなく、Ractor ごとのスタック確保だった（Q5 の訂正）
 - [findings/orphan-objspace-main-blocked](findings/orphan-objspace-main-blocked.md) — **4.1.0 で main Ractor が眠っていると、終了した Ractor の objspace がたまり続ける**。`-n50000` で 6,922 req/s、main を起こすと 15,178 req/s
 - [findings/latency-stream-multiplexing](findings/latency-stream-multiplexing.md) — 高レイテンシはストリーム多重化によるキューイング遅延が主因という仮説

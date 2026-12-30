@@ -12,6 +12,8 @@ master では、per-Ractor GC のコスト（Ractor ごとの objspace 生成・
 
 > **2026-12-27 追記**: 4.1.0 正式版 + biryani v0.0.18 では、プールなし 10,992 req/s、プール 4 で 21,249 req/s（約 1.9 倍）だった → [ruby-410-release](ruby-410-release.md)
 
+> **2026-12-31 追記**: このページのプールありの値は、削除済みのシム `load/ractor_pool_shim.rb` で測ったもの（v0.0.19 からは組み込みの `stream_workers` を使う）。biryani に `TCP_NODELAY` がなく、遅延 ACK の約 40 ms で頭打ちになっていた。v0.0.19 では、同じ `-n10000` で 4.1.0 で 37,696 req/s になる → [biryani-0019-yjit](biryani-0019-yjit.md)
+
 ## 詳細
 
 ### 条件

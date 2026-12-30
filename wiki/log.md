@@ -4,6 +4,15 @@
 
 ---
 
+## [2026-12-31] benchmark | biryani v0.0.19 を YJIT ありで計測
+
+- YJIT 入りの Ruby 4.1.0 を別にビルドし（`4.1.0-yjit`）、`load/bench_yjit.rb` で v0.0.18 と v0.0.19 を比べた → `scenarios/biryani-0019-yjit.md`（新規）
+- `stream_workers: 4` の定常状態で 41,355 → 52,423 req/s（YJIT で約 27%）。既定の構成では約 3%。200 万件流しても速度は落ちず、失敗は 0 件
+- v0.0.18 + シムとの差は `TCP_NODELAY` で説明できた。過去のプールの計測値は遅延 ACK で頭打ちになっていたので、該当ページに追記した
+- `raw/biryani` を v0.0.19 `2f4d1ec` に更新した。`Biryani::Stream` が module になり `load/ractor_pool_shim.rb` は読み込めなくなったので削除し、`bench_compare_rubies.rb` と `server_c25_m50.rb` は組み込みの `stream_workers` を使うようにした
+
+---
+
 ## [2026-12-29] finding | biryani に TCP_NODELAY の設定がなく、`-m1` で約 40 ms 待つ
 
 - HEADERS と DATA を別々に `write` するため、DATA が Nagle アルゴリズムと遅延 ACK で約 40 ms 止まる。tcpdump で確かめた → `findings/tcp-nodelay-delayed-ack.md`（新規）
