@@ -11,16 +11,15 @@ M    = 50
 T    = 10
 
 # Ruby 4.1 では IO を Ractor にコピーで渡せないため、TCPServer は Ractor 内で開く。
-# BIRYANI_STREAM_POOL=<ワーカー数> で Stream Ractor をワーカープールに差し替える（load/ractor_pool_shim.rb）
-require_relative 'ractor_pool_shim' if ENV['BIRYANI_STREAM_POOL']
-
-Ractor.new do
+# BIRYANI_STREAM_POOL=<ワーカー数> で、Stream Ractor の代わりにワーカープールを使う（stream_workers）
+Ractor.new(ENV['BIRYANI_STREAM_POOL']&.to_i) do |workers|
   s = TCPServer.open(PORT)
   server = Biryani::Server.new(
     Ractor.shareable_proc do |_, res|
       res.status = 200
       res.content = 'OK'
-    end
+    end,
+    stream_workers: workers
   )
   server.run(s)
 end

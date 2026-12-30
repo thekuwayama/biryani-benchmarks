@@ -41,7 +41,7 @@ wiki の保守（lychee・index.md/source-reading-guide.md 更新・整合性確
 | プロジェクトルート | `/path/to/thekuwayama/biryani-benchmarks` |
 | Lima VM | ベンチマーク・perf は Lima VM 上の Linux で動作。コマンドは `limactl shell --workdir /biryani-benchmarks lima bash -c 'eval "$(rbenv init -)" && <コマンド>'` |
 | ruby/ruby ソース | `raw/ruby-src/`（v4.1.0 `149c31e378` サブモジュール）— `ractor.c`, `ractor_sync.c`, `thread_sched.c`, `thread_sched_mn.c` など |
-| biryani ソース | `raw/biryani/`（v0.0.18 `0a94fcc` サブモジュール。IO の move 渡し・lingering close・peer 切断時の Connection 終了・リクエスト完成時の Stream Ractor 生成を含む）— アーキテクチャ調査時に読む |
+| biryani ソース | `raw/biryani/`（v0.0.19 `2f4d1ec` サブモジュール。Stream / Connection のプール・`TCP_NODELAY`・IO の move 渡し・lingering close・peer 切断時の Connection 終了・リクエスト完成時の Stream Ractor 生成を含む）— アーキテクチャ調査時に読む |
 | Wiki | `wiki/` — Claude が書き、ユーザーが読む |
 
 最新の知見（スループット・CPU/wall time 内訳・コントリビュート候補）は [wiki/status.md](../../wiki/status.md) を参照。

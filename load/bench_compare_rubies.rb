@@ -26,14 +26,14 @@ REPEAT = Integer(ENV['REPEAT'] || 3)
 SERVER_SCRIPT = <<~RUBY
   require 'socket'
   require 'biryani'
-  require '#{File.expand_path('ractor_pool_shim', __dir__)}' if ENV['BIRYANI_STREAM_POOL']
-  Ractor.new do
+  Ractor.new(ENV['BIRYANI_STREAM_POOL']&.to_i) do |workers|
     s = TCPServer.open(#{PORT})
     server = Biryani::Server.new(
       Ractor.shareable_proc do |_, res|
         res.status = 200
         res.content = 'OK'
-      end
+      end,
+      stream_workers: workers
     )
     server.run(s)
   end

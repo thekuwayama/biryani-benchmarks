@@ -1,6 +1,6 @@
 ---
 date: 2026-05-17
-updated: 2026-12-27
+updated: 2026-12-31
 tags: [internals]
 ---
 
@@ -32,6 +32,12 @@ biryani のソースコード（`lib/biryani/server.rb`, `connection.rb`, `strea
 >   完成しなかったストリームの Ractor が残らなくなり、エラー時に Stream Ractor を終わらせるための `nil` も送らなくなった
 > - ほかに、`Response#fields` が `Hash<String, Array<String>>` に統一された（v0.0.18、`7634968`。ハンドラは `res.fields['content-type'] = ['text/plain']` のように配列で渡す）。
 >   HPACK では、peer の `SETTINGS_HEADER_TABLE_SIZE` を encoder に適用するようになった
+>
+> **2026-12-31 更新（`raw/biryani` を v0.0.19 `2f4d1ec` に更新）**: 既定の Ractor の構造は変わらない。下のコード例は v0.0.18 のもの。
+> - `Server.new(proc, stream_workers: N)` で、Stream Ractor の代わりに N 個のワーカー（`Stream::Pool`）がハンドラを実行する。ワーカーはランダムに選ばれる
+> - `max_connections: N` で、Connection Ractor も N 個のワーカー（`Connection::Pool`）になり、同時接続数が N に制限される。recv_loop の Ractor は接続ごとに作られる
+> - 接続ごとに `TCP_NODELAY` を設定する
+> - 終了済みのストリームに届いた PRIORITY / WINDOW_UPDATE / RST_STREAM を無視する
 
 ## Ractor の構造
 
