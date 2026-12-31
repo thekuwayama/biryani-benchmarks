@@ -96,7 +96,7 @@ v0.0.18 からの改善は `TCP_NODELAY` による分が大きく、`-m1` は 44
 
 ## 関連ページ
 
-- [scenarios/biryani-main-cb553b3](biryani-main-cb553b3.md) — v0.0.19 の後の main での計測（86,734 req/s）
+- [scenarios/biryani-main-86b6838](biryani-main-86b6838.md) — v0.0.19 の後の main での計測（95,944 req/s）
 - [findings/tcp-nodelay-delayed-ack](../findings/tcp-nodelay-delayed-ack.md)
 - [findings/orphan-objspace-main-blocked](../findings/orphan-objspace-main-blocked.md)
 - [scenarios/ruby-410-release](ruby-410-release.md) — v0.0.18 での計測

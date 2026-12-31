@@ -4,6 +4,14 @@
 
 ---
 
+## [2027-01-01] benchmark | biryani main `86b6838` を計測
+
+- `raw/biryani` を main `86b6838`（v0.0.19 から 44 コミット先）に更新し、全条件を測り直した。`scenarios/biryani-main-cb553b3.md` を `scenarios/biryani-main-86b6838.md` に改名し、値を置き換えた
+- `stream_workers: 4` + YJIT の定常状態で 51,866 → 95,944 req/s（v0.0.19 比 +85%）。失敗は 0 件
+- ストリームの全走査をやめた #101 で約 11〜13% 上がった。#99 の約 5% の低下は、YJIT ありでも確認できた
+
+---
+
 ## [2026-12-31] benchmark | biryani main `cb553b3` を計測
 
 - `raw/biryani` を main `cb553b3`（v0.0.19 から 33 コミット先）に更新し、v0.0.19 と交互に測った → `scenarios/biryani-main-cb553b3.md`（新規）
