@@ -44,7 +44,7 @@ biryani のソースコード（`lib/biryani/server.rb`, `connection.rb`, `strea
 > - `Request` は `uri` を持たず、`scheme` / `authority` / `path` / `query` を持つ
 > - ハンドラが `StandardError` 以外の例外を上げても、ワーカーが終了せず 500 を返す
 >
-> **2027-01-01 更新（`raw/biryani` を main `86b6838` に更新）**: Ractor の構造は変わらない。
+> **2027-01-01 更新（`raw/biryani` を main `86b6838`、続けて `69a6f3b` に更新）**: Ractor の構造は変わらない。
 > - `StreamsContext` は、アクティブなストリームの数や閉じたストリームの ID を、全ストリームの走査ではなく、状態が変わったとき（`track_state`）に更新する
 
 ## Ractor の構造
