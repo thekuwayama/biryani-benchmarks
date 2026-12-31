@@ -4,6 +4,14 @@
 
 ---
 
+## [2027-01-01] benchmark | biryani main `2ccaca8` を計測
+
+- `raw/biryani` を main `2ccaca8`（v0.0.19 から 52 コミット先）に更新し、全条件を測り直した。`scenarios/biryani-main-69a6f3b.md` を `scenarios/biryani-main-2ccaca8.md` に改名し、値を置き換えた
+- `stream_workers: 4, max_connections: 32` + YJIT の定常状態で 51,896 → 106,961 req/s（v0.0.19 の約 2.1 倍）。失敗は 0 件
+- 文字列リテラルの凍結（#107、#106）で、main が眠ったままの既定の構成が約 26% 速くなった（8,091 → 10,160 req/s）。main を起こす場合やプールありでは数 % しか変わらない。理由は未確認
+
+---
+
 ## [2027-01-01] benchmark | biryani main `69a6f3b` を計測
 
 - `raw/biryani` を main `69a6f3b`（v0.0.19 から 48 コミット先）に更新し、全条件を測り直した。`scenarios/biryani-main-86b6838.md` を `scenarios/biryani-main-69a6f3b.md` に改名し、値を置き換えた
