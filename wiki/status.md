@@ -25,7 +25,7 @@ Connection Ractor（接続ごと）
         Stream Ractor（ストリームごと）— proc.call → @port に [:response, res, stream_id] を送信
 ```
 
-biryani v0.0.14 以降の構成（`raw/biryani` は v0.0.19 `2f4d1ec`。v0.0.15 以降に、IO を move で渡す変更、recv_loop の lingering close、peer が切断したら Connection を終える修正などが入り、v0.0.17 で Stream Ractor をリクエストの完成時に作るようになった）。v0.0.12 までは `Ractor.select(@sock, @streams_ctx.tx)` で 2 つのポートを待っていた。
+biryani v0.0.14 以降の構成（`raw/biryani` は main `cb553b3`（v0.0.19 の後）。v0.0.15 以降に、IO を move で渡す変更、recv_loop の lingering close、peer が切断したら Connection を終える修正などが入り、v0.0.17 で Stream Ractor をリクエストの完成時に作るようになった）。v0.0.12 までは `Ractor.select(@sock, @streams_ctx.tx)` で 2 つのポートを待っていた。
 
 詳細: [internals/biryani-ractor-architecture](internals/biryani-ractor-architecture.md)
 
@@ -48,7 +48,11 @@ biryani v0.0.14 以降の構成（`raw/biryani` は v0.0.19 `2f4d1ec`。v0.0.15 
 | -c25 -m50 4.0.5 + biryani 0.0.15 + **Stream プール 4**（シム） | — | **18,641**（プールなしの約 2.4 倍） |
 | -c25 -m50 **master** + biryani 0.0.15 + **Stream プール 4**（シム） | — | **20,754**（プールなしの約 7 倍、4.0.5 を上回る。最大 RSS 55 MB） |
 | -c25 -m50 4.1.0 + biryani **0.0.19**、`stream_workers: 4`（定常状態） | — | 41,355 |
-| 同 + **YJIT** | — | **52,423**（最高） |
+| 同 + **YJIT** | — | 52,423 |
+| -c25 -m50 4.1.0 + biryani **main `cb553b3`**、`stream_workers: 4`（定常状態） | — | 65,946 |
+| 同 + **YJIT** | — | **86,734**（最高） |
+
+**2026-12-31: biryani main `cb553b3`**: v0.0.19 の後の PR（#91〜#95）で、`stream_workers: 4` が約 60〜67% 速くなった。既定の構成では 2〜20%。ヘッダの検査（#99）で約 5% 下がっている → [scenarios/biryani-main-cb553b3](scenarios/biryani-main-cb553b3.md)
 
 **2026-12-31: biryani v0.0.19 と YJIT**: `TCP_NODELAY` が設定され、プールが組み込みになった。上の表のシムの値（約 21,000）は、遅延 ACK で頭打ちになっていた値である。
 YJIT はプールありで約 27% 速くなるが、既定の構成では約 3% しか変わらない。`-n10000` の計測は YJIT の立ち上がりを含むので、YJIT の評価には使えない → [scenarios/biryani-0019-yjit](scenarios/biryani-0019-yjit.md)

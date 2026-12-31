@@ -4,6 +4,14 @@
 
 ---
 
+## [2026-12-31] benchmark | biryani main `cb553b3` を計測
+
+- `raw/biryani` を main `cb553b3`（v0.0.19 から 33 コミット先）に更新し、v0.0.19 と交互に測った → `scenarios/biryani-main-cb553b3.md`（新規）
+- `stream_workers: 4` + YJIT の定常状態で 52,006 → 86,734 req/s（+67%）。既定の構成では 2〜20%。失敗は 0 件
+- PR ごとに測ると、#91〜#95 で速くなり、ヘッダの検査を足した #99 で約 5% 下がっていた
+
+---
+
 ## [2026-12-31] benchmark | biryani v0.0.19 を YJIT ありで計測
 
 - YJIT 入りの Ruby 4.1.0 を別にビルドし（`4.1.0-yjit`）、`load/bench_yjit.rb` で v0.0.18 と v0.0.19 を比べた → `scenarios/biryani-0019-yjit.md`（新規）
