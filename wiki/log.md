@@ -4,6 +4,13 @@
 
 ---
 
+## [2027-01-01] maintenance | biryani を v0.0.20 に更新
+
+- `raw/biryani` を v0.0.20（`a233eca`）に更新した。計測済みの `74c71ed` との差は `version.rb` だけなので、測り直していない
+- `scenarios/biryani-main-74c71ed.md` を `scenarios/biryani-0020-yjit.md` に改名した
+
+---
+
 ## [2027-01-01] benchmark | biryani main `74c71ed` を計測
 
 - `raw/biryani` を main `74c71ed`（v0.0.19 から 61 コミット先）に更新し、全条件を測り直した。`scenarios/biryani-main-2ccaca8.md` を `scenarios/biryani-main-74c71ed.md` に改名し、値を置き換えた
