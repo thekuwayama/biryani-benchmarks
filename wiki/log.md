@@ -4,6 +4,15 @@
 
 ---
 
+## [2027-01-01] profile | biryani v0.0.20 の CPU / wall time を取り直し
+
+- `findings/profile-biryani-0020.md`（新規）。プールありでは `Port#send` / `Port#receive` が CPU の約 21%、YJIT ありで約 29% を占める → Q11 を追加
+- これまでの perf（`--call-graph dwarf`）は、PAC のためにスタックが途中で切れ、inclusive の比率が過小だった。v0.0.18 も `--call-graph fp` で取り直し、`profile-ruby-410` に訂正を付けた。ベンチマークのスキルの手順も fp に変えた
+- 既定の構成が #107 と #106 で速くなったのは、グローバル GC の CPU 時間が減ったためだと確認した
+- `load/profile_rperf.rb` をプール（`BIRYANI_STREAM_POOL`）に対応させた
+
+---
+
 ## [2027-01-01] maintenance | biryani を v0.0.20 に更新
 
 - `raw/biryani` を v0.0.20（`a233eca`）に更新した。計測済みの `74c71ed` との差は `version.rb` だけなので、測り直していない

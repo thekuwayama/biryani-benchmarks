@@ -139,8 +139,10 @@ main が長く safepoint に来ない場合については触れていない（�
 |---|---|---|---|
 | `gc_start_global` | 0.76 s | 0.02 s | グローバル GC は全 objspace を順に処理する。たまるほど 1 回が重くなる |
 | `rb_gc_objspace_disown` | 0.43 s | 0.02 s | `zombie_objspaces` を先頭から線形に探す（1 回 O(N)） |
-| `clock_gettime` | 1.03 s | 0.11 s | 呼び出し元はスタックを復元できず未確認 |
+| `clock_gettime` | 1.03 s | 0.11 s | 約 9 割は、グローバル GC が objspace ごとに sweep の時間を測る処理（[`gc_sweeping_cpu_enter`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/gc/default/default.c#L9629)、[`gc_sweeping_exit`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/gc/default/default.c#L9660)）。2027-01-01 に `--call-graph fp` で確認 |
 | CPU 時間の合計 | 10.96 s | 6.09 s | |
+
+`gc_start_global` の 0.76 s は、スタックが途中で切れていたための過小な値である。`--call-graph fp` で取り直すと、main が眠ったままで 3.91 s、main 起床で 0.26 s だった（[profile-biryani-0020](profile-biryani-0020.md)）。
 
 グローバル GC は、前回残った分から zombie のページが 256 枚増えるたびに走る（[`ZOMBIE_PAGES_TRIGGER`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/gc/default/default.c#L949)、[`gc_need_global_p`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/gc/default/default.c#L9072-L9088)）。
 グローバル GC は中のゴミは回収できるが、objspace 自体は減らせない。

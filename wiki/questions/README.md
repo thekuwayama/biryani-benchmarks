@@ -10,6 +10,17 @@ tags: [question]
 
 ## 未解決の疑問リスト
 
+### Q11: `move: true` で Ractor にメッセージを渡すコストを減らせるか（→ 未着手）
+
+biryani v0.0.20 のプール + YJIT では、`Port#send` と `Port#receive` が CPU の約 29%（1 リクエストで約 8.4 µs、送信は 3 回）を占める（[findings/profile-biryani-0020](../findings/profile-biryani-0020.md)）。
+`move` でも、送る側がオブジェクトを分解してヒープの外に写し（`courier_capture`）、受け取る側が作り直す（`rb_ractor_courier_materialize`）。
+
+確かめたいこと:
+
+- コストは、オブジェクトの数、インスタンス変数の数、ハッシュの要素数のどれで決まるか（biryani なしの小さなスクリプトで測る）
+- [`rb_ractor_courier_build_move`](https://github.com/ruby/ruby/blob/149c31e378308005379fb8ccaf649426ebb7a5e1/ractor.c#L3437-L3480) は、グラフを `move_preflight` と `courier_capture` で 2 回たどり、訪問済みの表（`st_init_numtable`）も 2 回作る。小さなグラフで、表の割り当てを省けるか
+- biryani 側で、渡すオブジェクトを減らすか、凍結して共有可能にすると、どれだけ減るか
+
 ### Q5: M:N モード下での FlameGraph の `thread_create_core` の解釈（→ 解決、2026-12-27 に訂正）
 
 **2026-12-27 訂正**: `thread_create_core` は SNT の補充ではなく、**Ractor ごとのスタックの確保と初期化**（`nt_alloc_stack`、`rb_ec_initialize_vm_stack` のページフォルト）だった。

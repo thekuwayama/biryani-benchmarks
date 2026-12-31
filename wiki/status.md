@@ -81,42 +81,48 @@ Stream Ractor のプール化は 4.1.0 でも約 1.9 倍（21,249 req/s）にな
 
 ## Wall time の内訳（rperf、-c25 -m50）
 
-biryani v0.0.18、`-n50000`（flat）:
+Ruby 4.1.0 + biryani v0.0.20（flat。既定は `-n50000`、プールは `-n200000`）:
 
-| メソッド | 4.0.5 | 4.1.0 |
+| メソッド | 既定 | プール 4 |
 |---|---|---|
-| `IO#read`（recv_loop がソケットを待つ） | 48.0% | 47.7% |
-| `Ractor::Port#receive`（select_loop が次のイベントを待つ） | 32.7% | 46.1% |
-| `IO#write`（レスポンスの書き込み） | 14.8% | 2.9% |
+| `IO#read`（recv_loop がソケットを待つ） | 48.4% | 44.8% |
+| `Ractor::Port#receive`（select_loop などが次のイベントを待つ） | 47.1% | 47.0% |
+| `IO#write`（レスポンスの書き込み） | 1.6% | 6.0% |
 
-**biryani は I/O バウンド**で、この構造は 4.0.2 + biryani 0.0.12 のとき（`IO#read` 47.9%、`Ractor.select` 33.5%、`IO#write` 14.6%）から変わっていない。
+**待ち時間の大半は I/O とメッセージ待ち**で、この構造は 4.0.2 + biryani 0.0.12 のとき（`IO#read` 47.9%、`Ractor.select` 33.5%、`IO#write` 14.6%）から変わっていない。
 `Port#receive` の待ちは、`IO#read` がブロックしている間に select_loop も並行して待つ **構造的必然**である。2 つの Ractor の wall time が同じ実時間を別々に数えるので、
 rperf の数値は加算できない（[findings/rperf-concurrent-vs-parallel](findings/rperf-concurrent-vs-parallel.md)）。
 4.1.0 の rperf は、CPU を使っているメソッドのサンプルをほとんど取れない。CPU の内訳は perf で見る。
 
-詳細: [findings/profile-ruby-410](findings/profile-ruby-410.md)、[findings/rperf-wall-vs-perf-cpu](findings/rperf-wall-vs-perf-cpu.md)（4.0.2）、
+詳細: [findings/profile-biryani-0020](findings/profile-biryani-0020.md)、[findings/profile-ruby-410](findings/profile-ruby-410.md)（v0.0.18、4.0.5 との比較）、[findings/rperf-wall-vs-perf-cpu](findings/rperf-wall-vs-perf-cpu.md)（4.0.2）、
 [findings/ractor-select-wait-breakdown](findings/ractor-select-wait-breakdown.md)
 
 ---
 
 ## CPU の内訳（perf、-c25 -m50）
 
-biryani v0.0.18、`-n50000`、`-F 499`、ruby プロセス内の inclusive（行どうしは重なる）:
+Ruby 4.1.0 + biryani v0.0.20、`-F 499 --call-graph fp`、3 回の中央値、ruby プロセス内の inclusive（行どうしは重なる）。件数は、既定が `-n50000`、プールが `-n200000`:
 
-| | 4.0.5 | 4.1.0 | 4.1.0 main 起床 | 4.1.0 プール 8 |
+| | 既定 | 既定、main 起床 | プール 4 | プール 4 + YJIT |
 |---|---|---|---|---|
-| CPU 時間の合計 | 9.11 s | 10.96 s | 6.09 s | 3.67 s |
-| `vm_exec_core` | 12.6% | 11.6% | 16.4% | 29.3% |
-| GC 全体 | 13.6% | 28.8% | 23.7% | 8.0% |
-| page fault | 1.9% | 9.9% | 10.1% | 0.7% |
-| futex | 20.9% | 3.9% | 5.0% | 2.7% |
-| `thread_create_core` | 2.0% | 0.9% | 1.1% | 0.0% |
+| CPU 時間の合計 | 7.21 s | 5.21 s | 8.05 s | 5.75 s |
+| 1 リクエストあたり | 144 µs | 104 µs | 40 µs | 29 µs |
+| GC 全体 | 61.2% | 49.9% | 2.9% | 3.7% |
+| うちグローバル GC | 24.8% | 4.3% | 0.1% | 0.1% |
+| `Ractor.new` | 13.4% | 11.6% | 0.0% | 0.0% |
+| `Port#send` | 5.3% | 6.1% | **12.1%** | **16.8%** |
+| `Port#receive` | 11.6% | 13.2% | **8.9%** | **12.1%** |
+| `IO#write` | 2.2% | 3.4% | 12.9% | 16.1% |
+| page fault | 12.2% | 16.0% | 0.2% | 0.3% |
+| futex | 4.5% | 6.3% | 0.8% | 2.0% |
 
-- 4.1.0 では futex がほぼ消え、Ractor ごとのヒープを用意して返すコスト（GC、page fault）が主になった
-- **main Ractor が眠っていると、終了した Ractor の objspace がたまり、CPU 時間が約 1.8 倍になる** → [findings/orphan-objspace-main-blocked](findings/orphan-objspace-main-blocked.md)
-- `thread_create_core` は、Ractor ごとのスタックの確保と初期化のコストである。以前は「SNT の補充（`pthread_create`）で ~10%」と説明していたが、2026-12-27 に訂正した（値も二重計上で、正しくは 4.0.2 で 5.2%）
+- **プールありでは、Ractor 間でメッセージを渡すコスト（`move: true` でのオブジェクトの分解と組み立て）が、CPU の約 21%（YJIT ありで約 29%）を占める** → [questions の Q11](questions/README.md)
+- 既定の構成では、GC と Ractor の生成・終了が主なコストである
+- **main Ractor が眠っていると、終了した Ractor の objspace がたまり、グローバル GC が重くなる** → [findings/orphan-objspace-main-blocked](findings/orphan-objspace-main-blocked.md)
+- **2026-12-31 までの perf の比率は過小である**。`--call-graph dwarf` では Ruby のスタックが途中で切れていた（v0.0.18 の GC 全体は 28.8% ではなく約 58%）。4.0.5 や master の計測も同じ方式で、取り直していない
+- `thread_create_core` は、Ractor ごとのスタックの確保と初期化のコストである。以前は「SNT の補充（`pthread_create`）で ~10%」と説明していたが、2026-12-27 に訂正した
 
-詳細: [findings/profile-ruby-410](findings/profile-ruby-410.md)、[scenarios/ruby-master-vs-405](scenarios/ruby-master-vs-405.md)（master `17aeb89200`）、[findings/flamegraph-c25-m50-vs-baseline](findings/flamegraph-c25-m50-vs-baseline.md)（4.0.2）
+詳細: [findings/profile-biryani-0020](findings/profile-biryani-0020.md)、[findings/profile-ruby-410](findings/profile-ruby-410.md)（v0.0.18、4.0.5 との比較）、[scenarios/ruby-master-vs-405](scenarios/ruby-master-vs-405.md)（master `17aeb89200`）、[findings/flamegraph-c25-m50-vs-baseline](findings/flamegraph-c25-m50-vs-baseline.md)（4.0.2）
 
 ---
 
@@ -158,6 +164,7 @@ rperf は並行計測（重複あり）なので複数 Ractor の数値を合算
 | Q8 | per-Ractor GC 下で、使い捨て Ractor の回収は STW を誘発するか | **解決**（STW より Ractor ごとの固定コストが問題だった。4.1.0 で改善したが、main Ractor が眠っていると objspace がたまる） |
 | Q9 | 4.0.5 でも Ractor の使い捨てはなぜ重いのか | **解決**（終了した Ractor のページが空きリストに戻らず、GC とバリアが増える。修正で +62%。4.1.0 では起きない → [findings/ractor-exit-free-page-leak](findings/ractor-exit-free-page-leak.md)） |
 | Q10 | 4.1.0-preview1 の `[BUG] cannot create a new page after major GC` の経路 | **解決**（グローバル GC と重なって major GC が minor GC になり、1 ページのヒープの唯一のページが pool に残る。4.1.0 で修正済み） |
+| Q11 | `move: true` のメッセージ渡しのコストを減らせるか | **未着手**（プール + YJIT で CPU の約 29%） |
 
 詳細: [questions/README](questions/README.md)
 

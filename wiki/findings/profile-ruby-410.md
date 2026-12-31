@@ -5,6 +5,9 @@ tags: [finding]
 
 # Ruby 4.1.0 の CPU / wall time プロファイル（-c25 -m50）
 
+> **2027-01-01 訂正**: このページの perf は `--call-graph dwarf` で取っていて、Ruby のスタックが途中で切れていた。inclusive の比率は過小で、4.1.0 の GC 全体は 28.8% ではなく約 58%、グローバル GC は 6.9% ではなく約 35% である。CPU 時間の合計は正しい。
+> biryani v0.0.20 での値と、`--call-graph fp` で取り直した v0.0.18 の値 → [profile-biryani-0020](profile-biryani-0020.md)
+
 Ruby 4.1.0 と biryani v0.0.18 で FlameGraph（perf）と rperf（wall）を取り直し、同じ biryani の 4.0.5 と比べた。
 4.1.0 では futex が 20.9% から 3.9% に減り、代わりに GC（28.8%）とページフォルト（9.9%）が増えた。
 GC の一部は、main Ractor が眠っているために終了した Ractor の objspace がたまることから来ている（[orphan-objspace-main-blocked](orphan-objspace-main-blocked.md)）。main Ractor を 10 ms ごとに起こすと、同じ 50,000 リクエストの CPU 時間は 10.96 s から 6.09 s に減る。

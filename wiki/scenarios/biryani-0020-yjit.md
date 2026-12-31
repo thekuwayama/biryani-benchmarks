@@ -153,7 +153,7 @@ v0.0.19        ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆�
 - `-m50` では、#107 と #106 を合わせて約 28% 速くなった（7,858 → 10,093。範囲は重ならない）。プールありの約 3〜5% よりずっと大きい
 - #108〜#110 では変わらない
 - main を起こす場合は、v0.0.20 でも 18,727 req/s（YJIT なし）で、`69a6f3b` の回の 18,277 req/s から約 2% しか変わらない。main が眠っているときだけ大きく伸びたことになる
-- 最大 RSS は約 770 MB のままなので、終了した Ractor の objspace がたまる問題は残っている。文字列の割り当てが減って GC の回数やコストが下がったためと推測しているが、確かめていない
+- 最大 RSS は約 770 MB のままなので、終了した Ractor の objspace がたまる問題は残っている。速くなったのは、GC、特にグローバル GC の CPU 時間が減ったためである（[findings/profile-biryani-0020](../findings/profile-biryani-0020.md)）
 
 ### 読むときの注意
 
@@ -162,6 +162,7 @@ v0.0.19        ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆�
 
 ## 関連ページ
 
+- [findings/profile-biryani-0020](../findings/profile-biryani-0020.md) — v0.0.20 の CPU / wall time の内訳
 - [scenarios/biryani-0019-yjit](biryani-0019-yjit.md) — v0.0.19 での計測
 - [findings/tcp-nodelay-delayed-ack](../findings/tcp-nodelay-delayed-ack.md)
 - [findings/orphan-objspace-main-blocked](../findings/orphan-objspace-main-blocked.md)
