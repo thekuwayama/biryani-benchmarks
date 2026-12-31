@@ -13,13 +13,15 @@ T    = 10
 OUT  = ENV['RPERF_OUT'] || '/biryani-benchmarks/raw/rperf_c25_m50_wall.json.gz'
 
 # Ruby 4.1 では IO を Ractor にコピーで渡せないため、TCPServer は Ractor 内で開く。
-Ractor.new do
+# BIRYANI_STREAM_POOL=<ワーカー数> で、Stream Ractor の代わりにワーカープールを使う（stream_workers）
+Ractor.new(ENV['BIRYANI_STREAM_POOL']&.to_i) do |workers|
   s = TCPServer.open(PORT)
   server = Biryani::Server.new(
     Ractor.shareable_proc do |_, res|
       res.status = 200
       res.content = 'OK'
-    end
+    end,
+    stream_workers: workers
   )
   server.run(s)
 end

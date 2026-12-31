@@ -61,14 +61,17 @@ limactl shell --workdir /biryani-benchmarks lima bash -c '
 ```bash
 limactl shell --workdir /biryani-benchmarks lima bash -c '
   eval "$(rbenv init -)"
-  sudo env PATH="$PATH" perf record -e cpu-clock -F 99 --call-graph dwarf \
-    -m 512M -o /tmp/perf.data bundle exec ruby load/<スクリプト>.rb
+  sudo env PATH="$PATH" perf record -e cpu-clock -F 499 --call-graph fp \
+    -m 16M -o /tmp/perf.data bundle exec ruby load/<スクリプト>.rb
   sudo perf script -i /tmp/perf.data \
     | ./FlameGraph/stackcollapse-perf.pl \
     | ./FlameGraph/flamegraph.pl > raw/flamegraphs/flamegraph_<シナリオ>.svg
 '
 open raw/flamegraphs/flamegraph_<シナリオ>.svg
 ```
+
+`--call-graph dwarf` は使わない。aarch64 の Ruby は戻りアドレスに署名（PAC）が付くので、スタックが途中で切れ、inclusive の比率が過小になる。
+`perf script` も sudo で実行する（しないとカーネルの関数名が `[unknown]` になる）。
 
 結果は `raw/flamegraphs/flamegraph_<シナリオ>.svg` に保存される。プロファイラ結果は `wiki/findings/<名前>.md` に記録する。
 
