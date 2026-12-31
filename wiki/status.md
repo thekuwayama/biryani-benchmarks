@@ -25,7 +25,7 @@ Connection Ractor（接続ごと）
         Stream Ractor（ストリームごと）— proc.call → @port に [:response, res, stream_id] を送信
 ```
 
-biryani v0.0.14 以降の構成（`raw/biryani` は main `86b6838`（v0.0.19 の後）。v0.0.15 以降に、IO を move で渡す変更、recv_loop の lingering close、peer が切断したら Connection を終える修正などが入り、v0.0.17 で Stream Ractor をリクエストの完成時に作るようになった）。v0.0.12 までは `Ractor.select(@sock, @streams_ctx.tx)` で 2 つのポートを待っていた。
+biryani v0.0.14 以降の構成（`raw/biryani` は main `69a6f3b`（v0.0.19 の後）。v0.0.15 以降に、IO を move で渡す変更、recv_loop の lingering close、peer が切断したら Connection を終える修正などが入り、v0.0.17 で Stream Ractor をリクエストの完成時に作るようになった）。v0.0.12 までは `Ractor.select(@sock, @streams_ctx.tx)` で 2 つのポートを待っていた。
 
 詳細: [internals/biryani-ractor-architecture](internals/biryani-ractor-architecture.md)
 
@@ -49,10 +49,10 @@ biryani v0.0.14 以降の構成（`raw/biryani` は main `86b6838`（v0.0.19 の
 | -c25 -m50 **master** + biryani 0.0.15 + **Stream プール 4**（シム） | — | **20,754**（プールなしの約 7 倍、4.0.5 を上回る。最大 RSS 55 MB） |
 | -c25 -m50 4.1.0 + biryani **0.0.19**、`stream_workers: 4`（定常状態） | — | 41,355 |
 | 同 + **YJIT** | — | 52,423 |
-| -c25 -m50 4.1.0 + biryani **main `86b6838`**、`stream_workers: 4`（定常状態） | — | 72,078 |
-| 同 + **YJIT** | — | **95,944**（最高） |
+| -c25 -m50 4.1.0 + biryani **main `69a6f3b`**、`stream_workers: 4`（定常状態） | — | 76,119 |
+| 同 + **YJIT** | — | **102,594**（最高） |
 
-**2027-01-01: biryani main `86b6838`**: v0.0.19 の後の PR（#91〜#95、#101）で、`stream_workers: 4` が約 75〜85% 速くなった。既定の構成では 5〜17%。ヘッダの検査（#99）で約 5% 下がったが、ストリームの全走査をやめた #101 で約 11〜13% 上がった → [scenarios/biryani-main-86b6838](scenarios/biryani-main-86b6838.md)
+**2027-01-01: biryani main `69a6f3b`**: v0.0.19 の後の PR（#91〜#95、#101、#104）で、`stream_workers: 4` が YJIT なしで +87%、YJIT ありで約 2 倍になった。既定の構成では 5〜21%。ヘッダの検査（#99）で約 5〜7% 下がったが、ストリームの全走査をやめた #101 で約 11〜15%、HPACK の静的テーブルを Hash で検索する #104 で約 3〜7% 上がった → [scenarios/biryani-main-69a6f3b](scenarios/biryani-main-69a6f3b.md)
 
 **2026-12-31: biryani v0.0.19 と YJIT**: `TCP_NODELAY` が設定され、プールが組み込みになった。上の表のシムの値（約 21,000）は、遅延 ACK で頭打ちになっていた値である。
 YJIT はプールありで約 27% 速くなるが、既定の構成では約 3% しか変わらない。`-n10000` の計測は YJIT の立ち上がりを含むので、YJIT の評価には使えない → [scenarios/biryani-0019-yjit](scenarios/biryani-0019-yjit.md)

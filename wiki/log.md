@@ -4,6 +4,15 @@
 
 ---
 
+## [2027-01-01] benchmark | biryani main `69a6f3b` を計測
+
+- `raw/biryani` を main `69a6f3b`（v0.0.19 から 48 コミット先）に更新し、全条件を測り直した。`scenarios/biryani-main-86b6838.md` を `scenarios/biryani-main-69a6f3b.md` に改名し、値を置き換えた
+- `stream_workers: 4` + YJIT の定常状態で 51,371 → 102,594 req/s（v0.0.19 の約 2 倍）。失敗は 0 件
+- HPACK の静的テーブルを Hash で検索する #104 で、YJIT ありは約 7% 上がった
+- 最初の計測は、同じ VM で動いていた別の perf 計測と重なって値が約半分になったので、捨ててやり直した
+
+---
+
 ## [2027-01-01] benchmark | biryani main `86b6838` を計測
 
 - `raw/biryani` を main `86b6838`（v0.0.19 から 44 コミット先）に更新し、全条件を測り直した。`scenarios/biryani-main-cb553b3.md` を `scenarios/biryani-main-86b6838.md` に改名し、値を置き換えた
