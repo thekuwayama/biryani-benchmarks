@@ -38,6 +38,11 @@ biryani のソースコード（`lib/biryani/server.rb`, `connection.rb`, `strea
 > - `max_connections: N` で、Connection Ractor も N 個のワーカー（`Connection::Pool`）になり、同時接続数が N に制限される。recv_loop の Ractor は接続ごとに作られる
 > - 接続ごとに `TCP_NODELAY` を設定する
 > - 終了済みのストリームに届いた PRIORITY / WINDOW_UPDATE / RST_STREAM を無視する
+>
+> **2026-12-31 更新（`raw/biryani` を main `cb553b3` に更新）**: Ractor の構造は変わらない。
+> - 応答の HEADERS と DATA を 1 回の `io.write` にまとめる（`send_headers` / `send_data` は、バイナリを返す `headers_binaries` / `data_binaries` に変わった）
+> - `Request` は `uri` を持たず、`scheme` / `authority` / `path` / `query` を持つ
+> - ハンドラが `StandardError` 以外の例外を上げても、ワーカーが終了せず 500 を返す
 
 ## Ractor の構造
 

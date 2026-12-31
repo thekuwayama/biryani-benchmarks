@@ -39,7 +39,7 @@ biryani は HEADERS と DATA を別々の `write` で送る。`TCP_NODELAY` が�
 
 ## 原因
 
-- `raw/biryani/lib/biryani/connection.rb` の `send_headers` と `send_data` が、`do_send`（317 行）でフレームごとに `io.write` を呼ぶ。小さい書き込みが 2 回続くので、2 回目が Nagle アルゴリズムの対象になる
+- `raw/biryani/lib/biryani/connection.rb` の `send_headers` と `send_data` が、`do_send`（317 行）でフレームごとに `io.write` を呼ぶ。小さい書き込みが 2 回続くので、2 回目が Nagle アルゴリズムの対象になる（計測時点のコード。main `294f090`、PR #93 で 1 回の `write` にまとめられた）
 - `raw/biryani/lib` に `TCP_NODELAY` の設定がない
 
 ## 直し方の候補
