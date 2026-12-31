@@ -4,6 +4,14 @@
 
 ---
 
+## [2027-01-01] benchmark | biryani main `74c71ed` を計測
+
+- `raw/biryani` を main `74c71ed`（v0.0.19 から 61 コミット先）に更新し、全条件を測り直した。`scenarios/biryani-main-2ccaca8.md` を `scenarios/biryani-main-74c71ed.md` に改名し、値を置き換えた
+- `stream_workers: 4, max_connections: 32` + YJIT の定常状態で 51,854 → 109,245 req/s（v0.0.19 の約 2.1 倍）。失敗は 0 件。#108〜#110 ではスループットは変わらない
+- #110 はレスポンスヘッダの検査の改善で、ヘッダを付けないこのベンチマークには現れない。`validate` 単体では、ヘッダ 8 個で 13.8 → 4.3 µs（YJIT ありは 12.6 → 2.5 µs）
+
+---
+
 ## [2027-01-01] benchmark | biryani main `2ccaca8` を計測
 
 - `raw/biryani` を main `2ccaca8`（v0.0.19 から 52 コミット先）に更新し、全条件を測り直した。`scenarios/biryani-main-69a6f3b.md` を `scenarios/biryani-main-2ccaca8.md` に改名し、値を置き換えた

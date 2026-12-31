@@ -2,7 +2,7 @@
 
 **ゴール**: ruby/ruby の Ractor にパフォーマンス関連のコントリビュートをする。
 
-最終更新: 2027-01-01（biryani main `2ccaca8` を計測した）
+最終更新: 2027-01-01（biryani main `74c71ed` を計測した）
 
 ---
 
@@ -21,7 +21,7 @@
 - [scenarios/sweep-m-parameter](scenarios/sweep-m-parameter.md) — `-m` スイープ（1〜100）: ピーク m=50、6,183 req/s。レイテンシは m に線形比例
 - [scenarios/sweep-c-parameter](scenarios/sweep-c-parameter.md) — `-c` スイープ（10〜100、m=50 固定）: ピーク c=25、7,695 req/s（全体最高）
 - [scenarios/sweep-ruby-max-cpu](scenarios/sweep-ruby-max-cpu.md) — **RUBY_MAX_CPU スイープ（I/O バウンド）**: 全3回実施。Ruby 4.0.5 unset は 4.0.2 比 +4.3%（e98f95b4fd は 4.0.5 に未含なので PR の効果ではない）
-- [scenarios/biryani-main-2ccaca8](scenarios/biryani-main-2ccaca8.md) — **biryani main `2ccaca8`（v0.0.19 の後）**: プール + YJIT で 106,961 req/s（全体最高。v0.0.19 の約 2.1 倍）、既定の構成で約 10,000 req/s。PR ごとの推移つき
+- [scenarios/biryani-main-74c71ed](scenarios/biryani-main-74c71ed.md) — **biryani main `74c71ed`（v0.0.19 の後）**: プール + YJIT で 109,245 req/s（全体最高。v0.0.19 の約 2.1 倍）、既定の構成で約 10,000 req/s。PR ごとの推移つき
 - [scenarios/biryani-0019-yjit](scenarios/biryani-0019-yjit.md) — **biryani v0.0.19 + YJIT**: `stream_workers: 4` の定常状態で 52,423 req/s（YJIT なしは 41,355）。既定の構成では YJIT の差は約 3%。`-n10000` では立ち上がりの分だけ YJIT が遅く見える
 - [scenarios/ruby-410-release](scenarios/ruby-410-release.md) — **Ruby 4.1.0 正式版**（biryani v0.0.18）: プールなし 10,992 req/s（4.0.5 比 +24%、preview1 の約 3.5 倍）、最大 RSS 約 190 MB。プール 4 で 21,249 req/s。ただし `-n50000` では 4.0.5 を下回る
 - [scenarios/ruby-master-vs-405](scenarios/ruby-master-vs-405.md) — **Ruby 4.0.5 vs master 17aeb89200**（biryani 0.0.15）: master は約 3,400 req/s（4.0.5 の約 43%）、最大 RSS 2.2 GB（約 20 倍）

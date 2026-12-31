@@ -25,7 +25,7 @@ Connection Ractor（接続ごと）
         Stream Ractor（ストリームごと）— proc.call → @port に [:response, res, stream_id] を送信
 ```
 
-biryani v0.0.14 以降の構成（`raw/biryani` は main `2ccaca8`（v0.0.19 の後）。v0.0.15 以降に、IO を move で渡す変更、recv_loop の lingering close、peer が切断したら Connection を終える修正などが入り、v0.0.17 で Stream Ractor をリクエストの完成時に作るようになった）。v0.0.12 までは `Ractor.select(@sock, @streams_ctx.tx)` で 2 つのポートを待っていた。
+biryani v0.0.14 以降の構成（`raw/biryani` は main `74c71ed`（v0.0.19 の後）。v0.0.15 以降に、IO を move で渡す変更、recv_loop の lingering close、peer が切断したら Connection を終える修正などが入り、v0.0.17 で Stream Ractor をリクエストの完成時に作るようになった）。v0.0.12 までは `Ractor.select(@sock, @streams_ctx.tx)` で 2 つのポートを待っていた。
 
 詳細: [internals/biryani-ractor-architecture](internals/biryani-ractor-architecture.md)
 
@@ -49,10 +49,10 @@ biryani v0.0.14 以降の構成（`raw/biryani` は main `2ccaca8`（v0.0.19 の
 | -c25 -m50 **master** + biryani 0.0.15 + **Stream プール 4**（シム） | — | **20,754**（プールなしの約 7 倍、4.0.5 を上回る。最大 RSS 55 MB） |
 | -c25 -m50 4.1.0 + biryani **0.0.19**、`stream_workers: 4`（定常状態） | — | 41,355 |
 | 同 + **YJIT** | — | 52,423 |
-| -c25 -m50 4.1.0 + biryani **main `2ccaca8`**、`stream_workers: 4, max_connections: 32`（定常状態） | — | 78,975 |
-| 同 + **YJIT** | — | **106,961**（最高） |
+| -c25 -m50 4.1.0 + biryani **main `74c71ed`**、`stream_workers: 4, max_connections: 32`（定常状態） | — | 79,392 |
+| 同 + **YJIT** | — | **109,245**（最高） |
 
-**2027-01-01: biryani main `2ccaca8`**: v0.0.19 の後の PR（#91〜#95、#101、#104、#106 など）で、プールありは YJIT なしで約 1.9 倍、YJIT ありで約 2.1 倍になった。既定の構成も、文字列リテラルの凍結（#107、#106）で大きく伸び、main Ractor が眠ったままでも約 10,000 req/s（v0.0.19 の約 1.6 倍）になった。main を起こす場合の差は 4〜9% → [scenarios/biryani-main-2ccaca8](scenarios/biryani-main-2ccaca8.md)
+**2027-01-01: biryani main `74c71ed`**: v0.0.19 の後の PR（#91〜#95、#101、#104、#106 など）で、プールありは YJIT なしで約 1.9 倍、YJIT ありで約 2.1 倍になった。既定の構成も、文字列リテラルの凍結（#107、#106）で大きく伸び、main Ractor が眠ったままでも約 10,000 req/s（v0.0.19 の約 1.6 倍）になった。main を起こす場合の差は 5〜9%。#108〜#110 ではスループットは変わらない → [scenarios/biryani-main-74c71ed](scenarios/biryani-main-74c71ed.md)
 
 **2026-12-31: biryani v0.0.19 と YJIT**: `TCP_NODELAY` が設定され、プールが組み込みになった。上の表のシムの値（約 21,000）は、遅延 ACK で頭打ちになっていた値である。
 YJIT はプールありで約 27% 速くなるが、既定の構成では約 3% しか変わらない。`-n10000` の計測は YJIT の立ち上がりを含むので、YJIT の評価には使えない → [scenarios/biryani-0019-yjit](scenarios/biryani-0019-yjit.md)
