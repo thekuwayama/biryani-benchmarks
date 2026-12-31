@@ -1,6 +1,6 @@
 ---
 date: 2026-05-17
-updated: 2026-12-31
+updated: 2027-01-01
 tags: [internals]
 ---
 
@@ -43,6 +43,9 @@ biryani のソースコード（`lib/biryani/server.rb`, `connection.rb`, `strea
 > - 応答の HEADERS と DATA を 1 回の `io.write` にまとめる（`send_headers` / `send_data` は、バイナリを返す `headers_binaries` / `data_binaries` に変わった）
 > - `Request` は `uri` を持たず、`scheme` / `authority` / `path` / `query` を持つ
 > - ハンドラが `StandardError` 以外の例外を上げても、ワーカーが終了せず 500 を返す
+>
+> **2027-01-01 更新（`raw/biryani` を main `86b6838` に更新）**: Ractor の構造は変わらない。
+> - `StreamsContext` は、アクティブなストリームの数や閉じたストリームの ID を、全ストリームの走査ではなく、状態が変わったとき（`track_state`）に更新する
 
 ## Ractor の構造
 
