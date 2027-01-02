@@ -2,7 +2,7 @@
 
 **ゴール**: ruby/ruby の Ractor にパフォーマンス関連のコントリビュートをする。
 
-最終更新: 2027-01-01（biryani v0.0.20 のプロファイルを取り直した）
+最終更新: 2027-01-02（4.1 の `move: true` が遅くなった原因を確かめた）
 
 ---
 
@@ -33,6 +33,7 @@
 ## 発見・観察
 
 - [findings/tcp-nodelay-delayed-ack](findings/tcp-nodelay-delayed-ack.md) — **biryani に `TCP_NODELAY` の設定がない**（v0.0.19 で解消）: Nagle アルゴリズムと遅延 ACK で、`-m1` は毎回約 40 ms 待つ。設定すると `-c25 -m1` は 563 → 6,143 req/s、`-m50` は +13%
+- [findings/ractor-move-cost-41](findings/ractor-move-cost-41.md) — **4.1 の `move: true` は 4.0 の約 2〜4 倍の時間がかかる**。per-Ractor GC（PR #18194）で、ヒープの外を経由するようになったため。レビュー待ちの PR #18684 で、増えた時間の 11〜32% が減る
 - [findings/profile-biryani-0020](findings/profile-biryani-0020.md) — **biryani v0.0.20 の CPU / wall time**: プールありでは `Port#send` / `Port#receive` が CPU の約 21%（YJIT ありで約 29%）。既定の構成は GC が約 61%。過去の perf（dwarf）は inclusive の比率が過小だった
 - [findings/profile-ruby-410](findings/profile-ruby-410.md) — **4.1.0 の CPU / wall time**: futex 20.9% → 3.9%、GC 13.6% → 28.8%（dwarf での値で過小。4.1.0 は正しくは約 58%）。`thread_create_core` は SNT の補充ではなく、Ractor ごとのスタック確保だった（Q5 の訂正）
 - [findings/orphan-objspace-main-blocked](findings/orphan-objspace-main-blocked.md) — **4.1.0 で main Ractor が眠っていると、終了した Ractor の objspace がたまり続ける**。`-n50000` で 6,922 req/s、main を起こすと 15,178 req/s

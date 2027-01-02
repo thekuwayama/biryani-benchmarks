@@ -4,6 +4,14 @@
 
 ---
 
+## [2027-01-02] finding | 4.1 の `move: true` が 4.0 より遅い
+
+- `findings/ractor-move-cost-41.md`（新規）。`send(move: true)` と `receive` の合計は、4.1.0 で 4.0.5 の 1.8〜4.0 倍。PR #18194（per-Ractor GC）の直前と直後をビルドして、そこで遅くなったことを確かめた
+- 作業用の表を使い回す PR #18684（レビュー待ち）を 4.1.0 に当てると、増えた時間の 11〜32% が減る → Q11 を更新
+- `load/bench_ractor_move.rb` を追加した
+
+---
+
 ## [2027-01-01] profile | biryani v0.0.20 の CPU / wall time を取り直し
 
 - `findings/profile-biryani-0020.md`（新規）。プールありでは `Port#send` / `Port#receive` が CPU の約 21%、YJIT ありで約 29% を占める → Q11 を追加

@@ -164,7 +164,7 @@ rperf は並行計測（重複あり）なので複数 Ractor の数値を合算
 | Q8 | per-Ractor GC 下で、使い捨て Ractor の回収は STW を誘発するか | **解決**（STW より Ractor ごとの固定コストが問題だった。4.1.0 で改善したが、main Ractor が眠っていると objspace がたまる） |
 | Q9 | 4.0.5 でも Ractor の使い捨てはなぜ重いのか | **解決**（終了した Ractor のページが空きリストに戻らず、GC とバリアが増える。修正で +62%。4.1.0 では起きない → [findings/ractor-exit-free-page-leak](findings/ractor-exit-free-page-leak.md)） |
 | Q10 | 4.1.0-preview1 の `[BUG] cannot create a new page after major GC` の経路 | **解決**（グローバル GC と重なって major GC が minor GC になり、1 ページのヒープの唯一のページが pool に残る。4.1.0 で修正済み） |
-| Q11 | `move: true` のメッセージ渡しのコストを減らせるか | **未着手**（プール + YJIT で CPU の約 29%） |
+| Q11 | `move: true` のメッセージ渡しのコストを減らせるか | **調査中**（プール + YJIT で CPU の約 29%）。4.1 の move は 4.0 の約 2〜4 倍の時間がかかる → [findings/ractor-move-cost-41](findings/ractor-move-cost-41.md) |
 
 詳細: [questions/README](questions/README.md)
 
